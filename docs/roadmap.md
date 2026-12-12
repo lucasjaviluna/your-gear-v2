@@ -33,6 +33,8 @@ Código y docs alineados; tests y CI verdes; escenarios manuales cuando aplican;
 ## Próximo paso
 H0.D cubre la validación real de las modalidades de autenticación, streaming y tool calling.
 
+El spike aislado `gear test-tool` implementa una función inocua y su resultado correlacionado en dos solicitudes de streaming. Los fixtures HTTPS comprueban ambas configuraciones de transporte. El usuario informó una ejecución exitosa con una cuenta real del plan ChatGPT y el modelo `gpt-6-luna`: la respuesta mostró `GEAR_TEST_OK` y el comando confirmó la finalización. Es evidencia de ese recorrido, no de todo el gate. Quedan pendientes la prueba real de API key y los demás escenarios de autenticación y recuperación. H0.D no está aceptado.
+
 ## Evidencia H0.A
 
 La CI ejecuta formato, vet, tests, compilación y ayuda de la CLI en Windows, Linux y macOS. Linux y macOS ejecutan también el detector de carreras. Los tests cubren streaming, cancelación, eventos tardíos y ejecución sin terminal. El [README](../README.md#probar-con-el-proveedor-simulado) documenta cómo probar el flujo interactivo.

@@ -112,7 +112,7 @@ func commands(d dependencies) *cobra.Command {
 	root.Flags().StringVar(&profileID, "profile", "", "Perfil de OpenAI para esta ejecución")
 	root.Flags().BoolVar(&ephemeral, "ephemeral", false, "Ingresar una API key para esta ejecución, sin usar el keyring")
 	root.Flags().StringVar(&model, "model", "", "Modelo de ChatGPT para esta ejecución")
-	root.AddCommand(d.profileCommands(), d.loginCommand(), d.logoutCommand(), d.modelsCommand(), d.doctorCommand())
+	root.AddCommand(d.profileCommands(), d.loginCommand(), d.logoutCommand(), d.modelsCommand(), d.doctorCommand(), d.toolSpikeCommand())
 	return root
 }
 
