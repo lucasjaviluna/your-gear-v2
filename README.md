@@ -40,6 +40,12 @@ Elegí la cuenta y el workspace en el navegador y concedé el permiso de uso del
 
 Si preferís abrir el navegador vos, agregá `--no-browser` al login. Si falta el permiso del plan, usá `gear login --profile personal --consent`. `gear logout --profile personal` cierra la sesión y conserva el registro de esa cuenta para reconectarla.
 
+## Probar la llamada a una herramienta
+
+Con un perfil configurado, ejecutá `gear test-tool --profile trabajo` para API key, o `gear test-tool --profile personal --model MODELO` para ChatGPT. La prueba hace dos solicitudes con streaming y usa consumo de la modalidad seleccionada. Solicita una única función inocua que devuelve `GEAR_TEST_OK`, envía ese resultado asociado a la llamada y muestra la respuesta final. El mensaje «Prueba de herramienta completada» confirma que ambas respuestas terminaron; verificá también el resultado mostrado. Para API key se admite `--ephemeral`. Esta prueba aislada no habilita herramientas en la conversación normal.
+
+La aceptación real de ambas modalidades todavía está pendiente; seguí el [gate de autenticación](docs/providers-auth.md#gate-de-aceptación-h0) y registrá los resultados sin secretos.
+
 ## Dirección
 
 - Go, CLI y TUI nativas; UX desde el primer incremento.

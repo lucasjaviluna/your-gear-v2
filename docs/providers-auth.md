@@ -37,6 +37,8 @@ Cada turno llama a Responses con `store: false`, un límite de 4096 tokens de sa
 
 Con un proyecto autorizado y un modelo que admita Responses, seguí el [flujo del README](../README.md#usar-openai-con-api-key). Verificá inicio de sesión, respuesta en streaming, uso reportado si está disponible, cancelación y un nuevo turno. Cerrá y relanzá `gear` para verificar la recuperación desde el keyring, luego probá logout y el modo efímero. Registrá SO, commit, modelo, modalidad y resultados. La prueba utiliza la cuota o facturación del proyecto. Guardá la evidencia sin registrar la API key.
 
+Para el spike de tool calling ejecutá `gear test-tool --profile trabajo` (o agregá `--ephemeral`). Comprobá que aparezca el resultado de la función y el mensaje de finalización. Es una prueba aislada, no un agente con herramientas generales.
+
 ## Perfiles y secretos
 - Perfil = ID local, proveedor, modalidad, cuenta/workspace cuando corresponda, referencia de secreto y modelo seleccionado.
 - Keyring nativo de Windows/macOS/Linux; si no está disponible, explicar y permitir reintento o uso efímero. No guardar secretos en texto plano por defecto.
@@ -57,6 +59,8 @@ La sesión se guarda cifrada y se reemplaza de forma atómica. La llave de cifra
 ### Prueba real del plan
 
 Seguí el [flujo del README](../README.md#usar-el-plan-de-chatgpt) con una cuenta autorizada. Registrá workspace, modalidad, modelo y resultados sin copiar códigos ni tokens. Confirmá el catálogo, un turno que llega a `response.completed`, la continuidad tras reiniciar, una renovación, el permiso denegado y el cierre de sesión. Revisá el consumo del plan en ChatGPT. H0.D registra esta evidencia y prueba tool calling por separado.
+
+Ejecutá `gear test-tool --profile personal --model MODELO` para comprobar la función inocua y su resultado correlacionado. Registrá si el modelo y plan admiten la capacidad; un rechazo no demuestra que la ruta esté validada.
 
 ## Gate de aceptación H0
 Validar con cuentas reales autorizadas, sin publicar credenciales:
