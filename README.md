@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0.A–C implementados. La CLI admite el simulador, perfiles OpenAI con API key y perfiles de ChatGPT por OAuth. La aceptación con cuentas reales sigue pendiente en H0.D.
+**Estado:** H0.A–C, el spike de H0.D y la TUI de H0.5 están implementados. Queda pendiente completar la aceptación manual de H0.D y H0.5.
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
@@ -10,11 +10,24 @@ Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent flu
 
 Con Go 1.26.4 o superior, ejecutá `go run ./cmd/gear` desde una terminal interactiva. Para usar el comando `gear` de los ejemplos siguientes, instalalo con `go install ./cmd/gear` y agregá el directorio de binarios de Go al PATH.
 
+En la pantalla inicial, usá las flechas y **Enter** para elegir el simulador o un perfil. También podés crear perfiles, guardar una API key o usarla de forma efímera, conectar ChatGPT en el navegador, elegir un modelo y consultar el diagnóstico. **Esc** vuelve o cancela una operación. En la conversación, **Ctrl+B** cierra el chat en memoria y vuelve a perfiles.
+
 - Escribí un mensaje y presioná **Enter**. La respuesta simulada aparece por fragmentos.
+- Usá **Alt+Enter** o **Ctrl+J** para insertar una línea, y **Ctrl+P/N** para recorrer los mensajes enviados.
 - Presioná **Esc** mientras se genera para cancelar. Después podés enviar otro mensaje.
+- Si una respuesta falla, **Ctrl+R** reintenta el mensaje explícitamente.
 - Usá **Re Pág** y **Av Pág** para recorrer el historial. Salí con **Ctrl+C**.
 
 El proveedor simulado funciona sin credenciales y sin llamadas de red. El historial se mantiene en memoria durante la ejecución. Para consultar la ayuda sin abrir la TUI, usá `go run ./cmd/gear --help`.
+
+Si Git Bash con mintty muestra «requiere una terminal interactiva», compilá el binario y ejecutalo con `winpty`:
+
+```bash
+go build -o gear.exe ./cmd/gear
+winpty ./gear.exe
+```
+
+Podés agregar los mismos argumentos de perfil, modelo o login al comando `winpty ./gear.exe`.
 
 ## Usar OpenAI con API key
 

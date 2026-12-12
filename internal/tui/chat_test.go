@@ -1,12 +1,23 @@
 package tui
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
 )
+
+type failedStreamer struct{}
+
+func (failedStreamer) Stream(context.Context, []provider.Message) <-chan provider.Event {
+	out := make(chan provider.Event, 1)
+	out <- provider.Event{Err: errors.New("error de prueba")}
+	close(out)
+	return out
+}
 
 func TestChatStreamsAndCompletes(t *testing.T) {
 	m := newChat(t.Context(), provider.Fake{})
@@ -58,5 +69,67 @@ func TestChatDiscardsStaleEventAfterCancel(t *testing.T) {
 	m.Update(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	if m.cancel != nil {
 		t.Fatal("quit did not cancel the active turn")
+	}
+}
+
+func TestChatMultilineAndInputHistory(t *testing.T) {
+	m := newChat(t.Context(), provider.Fake{})
+	m.Init()
+	for _, r := range "primera" {
+		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	m.Update(tea.KeyPressMsg{Code: 'j', Mod: tea.ModCtrl})
+	for _, r := range "segunda" {
+		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+	}
+	if m.input.Value() != "primera\nsegunda" {
+		t.Fatalf("multiline input: %q", m.input.Value())
+	}
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	m.input.SetValue("borrador")
+	m.Update(tea.KeyPressMsg{Code: 'p', Mod: tea.ModCtrl})
+	if m.input.Value() != "primera\nsegunda" {
+		t.Fatalf("history: %q", m.input.Value())
+	}
+	m.Update(tea.KeyPressMsg{Code: 'n', Mod: tea.ModCtrl})
+	if m.input.Value() != "borrador" {
+		t.Fatalf("draft: %q", m.input.Value())
+	}
+}
+
+func TestChatRetryRequiresExplicitAction(t *testing.T) {
+	m := newChat(t.Context(), failedStreamer{})
+	m.input.SetValue("hola")
+	_, next := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	m.Update(next())
+	if m.cancel != nil || m.retryPrompt != "hola" || len(m.messages) != 0 {
+		t.Fatal("failed turn was committed or cannot be retried")
+	}
+	_, next = m.Update(tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl})
+	if next == nil || m.cancel == nil || m.pending != "hola" {
+		t.Fatal("explicit retry did not start the failed prompt")
+	}
+	m.endTurn("Cancelado")
+}
+
+func TestChatHelpAndSmallTerminal(t *testing.T) {
+	m := newChat(t.Context(), provider.Fake{})
+	m.Init()
+	m.Update(tea.WindowSizeMsg{Width: 24, Height: 10})
+	cursor := m.View().Cursor
+	if m.input.VirtualCursor() || cursor == nil || cursor.Position.Y != m.history.Height()+3 {
+		t.Fatalf("expected a single terminal cursor at the editor, got %+v", cursor)
+	}
+	m.Update(tea.KeyPressMsg{Code: tea.KeyF1})
+	if m.View().Cursor != nil {
+		t.Fatal("help should hide the editor's cursor")
+	}
+	if !strings.Contains(m.View().Content, "Ayuda") {
+		t.Fatal("help not shown")
+	}
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.help || !strings.Contains(m.View().Content, "Your Gear") {
+		t.Fatal("escape did not return to chat")
 	}
 }
