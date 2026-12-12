@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: H0.A implementa la CLI, la TUI mínima y el proveedor simulado. Los contratos y componentes restantes describen el diseño objetivo. [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
+Estado: H0.A implementa la CLI, la TUI mínima y el proveedor simulado. H0.B agrega perfiles locales, keyring nativo y OpenAI Responses por API key mediante el SDK oficial de Go. Los contratos y componentes restantes describen el diseño objetivo. [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |

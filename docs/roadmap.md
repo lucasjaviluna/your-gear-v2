@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A está implementado. H0.B–D y H1–H14 están pendientes.
+Fecha de registro: 2026-12-12. H0.A y H0.B están implementados. La prueba de OpenAI con credenciales reales y H0.C–D y H1–H14 siguen pendientes.
 
 ## Hitos e incrementos
 
@@ -31,10 +31,14 @@ Agrupar incrementos coherentes en un PR cuando sea viable; no agrupar cambios ri
 Código y docs alineados; tests y CI verdes; escenarios manuales cuando aplican; sin secretos ni regresiones conocidas críticas; criterios de aceptación evidenciados; limitaciones registradas. No marcar validación manual como superada sin resultados reales.
 
 ## Próximo paso
-H0.B incorpora perfiles, keyring y API key de OpenAI. H0.C y H0.D cubren OAuth ChatGPT, diagnóstico y la validación real de streaming y tool calling.
+H0.C incorpora OAuth ChatGPT y diagnóstico. H0.D cubre la validación real de las modalidades de autenticación, streaming y tool calling.
 
 ## Evidencia H0.A
 
-La CI ejecuta formato, vet, tests, compilación y ayuda de la CLI en Windows, Linux y macOS. Linux y macOS ejecutan también el detector de carreras. Los tests cubren streaming, cancelación, eventos tardíos y ejecución sin terminal. El [README](../README.md#probar-h0a) documenta cómo probar el flujo interactivo.
+La CI ejecuta formato, vet, tests, compilación y ayuda de la CLI en Windows, Linux y macOS. Linux y macOS ejecutan también el detector de carreras. Los tests cubren streaming, cancelación, eventos tardíos y ejecución sin terminal. El [README](../README.md#probar-con-el-proveedor-simulado) documenta cómo probar el flujo interactivo.
 
 La prueba con el ejecutable en una pseudoterminal de Windows comprobó que los fragmentos aparecen antes de la finalización, Esc cancela el turno, el siguiente turno puede completarse y Ctrl+C restaura los modos de la consola al salir. La prueba interactiva en Linux y macOS queda pendiente.
+
+## Evidencia H0.B
+
+Los tests con un servidor HTTPS local y credenciales sintéticas cubren validación del modelo, modalidad explícita, streaming y uso reportado, cancelación, HTTP 401/404/429 y finalización incompleta. Las pruebas de CLI cubren alta, listado, rotación fallida, logout y uso efímero sin leer ni escribir el keyring. En Windows, la prueba nativa con Credential Manager verificó guardado, lectura, rotación y eliminación de una credencial sintética; la pseudoterminal verificó el ingreso oculto, cancelación y restauración de la consola. La aceptación con una cuenta OpenAI autorizada sigue el [procedimiento de auth](providers-auth.md#prueba-real-de-api-key).

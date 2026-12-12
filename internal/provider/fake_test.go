@@ -9,7 +9,7 @@ import (
 func TestFakeClosesWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	events := Fake{Delay: time.Hour}.Stream(ctx, "hola")
+	events := Fake{Delay: time.Hour}.Stream(ctx, []Message{{Role: "user", Text: "hola"}})
 	cancel()
 
 	select {

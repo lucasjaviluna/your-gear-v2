@@ -2,8 +2,10 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"charm.land/bubbles/v2/textinput"
 	"charm.land/bubbles/v2/viewport"
@@ -12,12 +14,11 @@ import (
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
 )
 
-type streamer interface {
-	Stream(context.Context, string) <-chan provider.Event
-}
-
-func Run(ctx context.Context, source streamer, input io.Reader, output io.Writer) error {
-	_, err := tea.NewProgram(newChat(ctx, source),
+func Run(ctx context.Context, source provider.Streamer, identity string, reportUsage bool, input io.Reader, output io.Writer) error {
+	m := newChat(ctx, source)
+	m.identity = identity
+	m.reportUsage = reportUsage
+	_, err := tea.NewProgram(m,
 		tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output),
 	).Run()
 	return err
@@ -30,18 +31,24 @@ type streamMsg struct {
 }
 
 type chat struct {
-	ctx        context.Context
-	source     streamer
-	input      textinput.Model
-	history    viewport.Model
-	transcript strings.Builder
-	status     string
-	turn       uint64
-	cancel     context.CancelFunc
-	events     <-chan provider.Event
+	ctx         context.Context
+	source      provider.Streamer
+	identity    string
+	reportUsage bool
+	usage       *provider.Usage
+	messages    []provider.Message
+	pending     string
+	reply       strings.Builder
+	input       textinput.Model
+	history     viewport.Model
+	transcript  strings.Builder
+	status      string
+	turn        uint64
+	cancel      context.CancelFunc
+	events      <-chan provider.Event
 }
 
-func newChat(ctx context.Context, source streamer) *chat {
+func newChat(ctx context.Context, source provider.Streamer) *chat {
 	input := textinput.New()
 	input.Placeholder = "Escribí un mensaje"
 	input.CharLimit = 4096
@@ -49,7 +56,8 @@ func newChat(ctx context.Context, source streamer) *chat {
 	history := viewport.New(viewport.WithWidth(80), viewport.WithHeight(16))
 	history.SoftWrap = true
 	return &chat{
-		ctx: ctx, source: source, input: input, history: history, status: "Listo",
+		ctx: ctx, source: source, input: input, history: history,
+		status: "Listo", identity: "Proveedor simulado",
 	}
 }
 
@@ -94,11 +102,27 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if !msg.open {
+			m.messages = append(m.messages,
+				provider.Message{Role: "user", Text: m.pending},
+				provider.Message{Role: "assistant", Text: m.reply.String()},
+			)
 			m.endTurn("Completado")
 			return m, nil
 		}
-		m.transcript.WriteString(msg.event.Text)
-		m.updateHistory()
+		if msg.event.Usage != nil {
+			m.usage = msg.event.Usage
+		}
+		if msg.event.Text != "" {
+			text := strings.Map(func(r rune) rune {
+				if unicode.IsControl(r) && r != '\t' && r != '\n' {
+					return -1
+				}
+				return r
+			}, msg.event.Text)
+			m.reply.WriteString(text)
+			m.transcript.WriteString(text)
+			m.updateHistory()
+		}
 		return m, nextEvent(m.events, m.turn)
 	}
 	var cmd tea.Cmd
@@ -115,10 +139,14 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.history.GotoBottom()
 	m.input.Reset()
 	m.status = "Generando…"
+	m.usage = nil
+	m.pending = prompt
 	m.turn++
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.cancel = cancel
-	m.events = m.source.Stream(ctx, prompt)
+	messages := append([]provider.Message(nil), m.messages...)
+	messages = append(messages, provider.Message{Role: "user", Text: prompt})
+	m.events = m.source.Stream(ctx, messages)
 	return nextEvent(m.events, m.turn)
 }
 
@@ -130,6 +158,8 @@ func (m *chat) endTurn(status string) {
 	m.cancel = nil
 	m.events = nil
 	m.status = status
+	m.pending = ""
+	m.reply.Reset()
 	if status == "Cancelado" {
 		m.transcript.WriteString(" [cancelado]")
 		m.updateHistory()
@@ -152,8 +182,16 @@ func (m *chat) updateHistory() {
 }
 
 func (m *chat) View() tea.View {
-	title := lipgloss.NewStyle().Bold(true).Render("Your Gear · Proveedor simulado")
-	view := tea.NewView(title + "\n\n" + m.history.View() + "\n" + m.status + "\n" +
+	title := lipgloss.NewStyle().Bold(true).Render("Your Gear · " + m.identity)
+	status := m.status
+	if m.reportUsage {
+		if m.usage == nil {
+			status += " · Tokens: desconocidos"
+		} else {
+			status += fmt.Sprintf(" · Tokens: %d entrada / %d salida", m.usage.InputTokens, m.usage.OutputTokens)
+		}
+	}
+	view := tea.NewView(title + "\n\n" + m.history.View() + "\n" + status + "\n" +
 		m.input.View() + "\nEnter enviar · Esc cancelar · Ctrl+C salir")
 	view.AltScreen = true
 	return view

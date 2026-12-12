@@ -1,0 +1,150 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/lucasjaviluna/your-gear-v2/internal/auth"
+	"github.com/spf13/cobra"
+)
+
+func (d dependencies) profileCommands() *cobra.Command {
+	root := &cobra.Command{Use: "profiles", Short: "Administrá los perfiles locales"}
+	var model string
+	add := &cobra.Command{
+		Use:   "add <perfil>",
+		Short: "Creá un perfil de OpenAI con un modelo explícito",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			profiles, err := d.profiles()
+			if err != nil {
+				return err
+			}
+			p, err := profiles.AddOpenAI(cmd.Context(), args[0], model)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Perfil %s creado para OpenAI / API key / %s. Usá gear login --profile %s.\n", p.ID, p.Model, p.ID)
+			return nil
+		},
+	}
+	add.Flags().StringVar(&model, "model", "", "Identificador exacto del modelo de OpenAI")
+	_ = add.MarkFlagRequired("model")
+	list := &cobra.Command{
+		Use: "list", Short: "Mostrá los perfiles y modelos configurados", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			profiles, err := d.profiles()
+			if err != nil {
+				return err
+			}
+			items, err := profiles.List()
+			if err != nil {
+				return err
+			}
+			if len(items) == 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "No hay perfiles configurados.")
+			}
+			for _, p := range items {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s\t%s\t%s\t%s\n", p.ID, p.Provider, p.Mode, p.Model)
+			}
+			return nil
+		},
+	}
+	root.AddCommand(add, list)
+	return root
+}
+
+func (d dependencies) getProfile(id string) (auth.Profile, error) {
+	profiles, err := d.profiles()
+	if err != nil {
+		return auth.Profile{}, err
+	}
+	return profiles.Get(id)
+}
+
+func (d dependencies) loginCommand() *cobra.Command {
+	var profileID string
+	cmd := &cobra.Command{
+		Use: "login", Short: "Validá y guardá una API key de OpenAI para un perfil", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			p, err := d.getProfile(profileID)
+			if err != nil {
+				return err
+			}
+			key, err := d.promptKey(cmd, p, "Guardar en el keyring del sistema")
+			if err != nil {
+				return err
+			}
+			if err := d.openai(key, p.Model).Validate(cmd.Context()); err != nil {
+				return err
+			}
+			if err := cmd.Context().Err(); err != nil {
+				return err
+			}
+			if err := d.keys.Set(p.CredentialRef, key); err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "API key guardada para %s. Usá gear --profile %s para conversar con %s.\n", p.ID, p.ID, p.Model)
+			return nil
+		},
+	}
+	requireProfile(cmd, &profileID)
+	return cmd
+}
+
+func (d dependencies) logoutCommand() *cobra.Command {
+	var profileID string
+	cmd := &cobra.Command{
+		Use: "logout", Short: "Quitá la API key local de un perfil", Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			p, err := d.getProfile(profileID)
+			if err != nil {
+				return err
+			}
+			if err := d.keys.Delete(p.CredentialRef); err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Credencial local eliminada para %s. Para revocarla en OpenAI, usá el panel del proyecto.\n", p.ID)
+			return nil
+		},
+	}
+	requireProfile(cmd, &profileID)
+	return cmd
+}
+
+func requireProfile(cmd *cobra.Command, id *string) {
+	cmd.Flags().StringVar(id, "profile", "", "Identificador del perfil local")
+	_ = cmd.MarkFlagRequired("profile")
+}
+
+func (d dependencies) openProfile(cmd *cobra.Command, p auth.Profile, ephemeral bool) (openAISession, error) {
+	if ephemeral {
+		key, err := d.promptKey(cmd, p, "Usar la API key solo en esta ejecución")
+		if err != nil {
+			return nil, err
+		}
+		source := d.openai(key, p.Model)
+		if err := source.Validate(cmd.Context()); err != nil {
+			return nil, err
+		}
+		return source, nil
+	}
+	key, err := d.keys.Get(p.CredentialRef)
+	if err != nil {
+		return nil, err
+	}
+	return d.openai(key, p.Model), nil
+}
+
+func (d dependencies) promptKey(cmd *cobra.Command, p auth.Profile, purpose string) (string, error) {
+	input, output := cmd.InOrStdin(), cmd.OutOrStdout()
+	if !d.terminal(input) || !d.terminal(output) {
+		return "", errors.New("el ingreso de API key requiere una terminal interactiva")
+	}
+	label := fmt.Sprintf("OpenAI · API key · %s · %s\n%s", p.ID, p.Model, purpose)
+	key, err := d.readSecret(cmd.Context(), label, input, output)
+	if err != nil {
+		return "", err
+	}
+	return auth.ValidateAPIKey(key)
+}
