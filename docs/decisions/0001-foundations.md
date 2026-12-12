@@ -17,7 +17,7 @@ V1 evidenció la necesidad de mejorar onboarding y TUI, controlar el runtime y c
 Reutilizar Pi como runtime obligatorio reduciría esfuerzo inicial pero limitaría control e independencia. Rust aportaría control de recursos pero no es el stack elegido. Implementar OAuth no autorizado comprometería seguridad y términos; descartado. Adaptadores oficiales externos pueden coexistir sin sustituir el runtime propio.
 
 ## Consecuencias
-Más responsabilidad sobre tool calling, streaming, contexto, recuperación y seguridad; validar el riesgo de suscripción temprano. Las dependencias exactas, driver SQLite, esquema, librerías auth, modelo inicial y métricas objetivo se deciden con evidencia. No se fija una licencia del repositorio en este ADR; confirmar explícitamente antes de distribución OSS y verificar elegibilidad del flujo OpenAI.
+Más responsabilidad sobre tool calling, streaming, contexto, recuperación y seguridad; validar el riesgo de suscripción temprano. Las dependencias exactas, driver SQLite, esquema, librerías auth, modelo inicial y métricas objetivo se deciden con evidencia. Se preserva la licencia MIT existente del repositorio. Verificar elegibilidad del flujo OpenAI y condiciones de distribución antes del release.
 
 ## Revisiones
 H0: compatibilidad y autorización de ChatGPT; prueba real de tool calling; UX y seguridad del almacenamiento. Si falla, registrar ADR de revisión antes de modificar el alcance.
