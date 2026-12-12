@@ -160,7 +160,7 @@ func (d dependencies) openProfile(cmd *cobra.Command, p auth.Profile, ephemeral 
 func (d dependencies) promptKey(cmd *cobra.Command, p auth.Profile, purpose string) (string, error) {
 	input, output := cmd.InOrStdin(), cmd.OutOrStdout()
 	if !d.terminal(input) || !d.terminal(output) {
-		return "", errors.New("el ingreso de API key requiere una terminal interactiva")
+		return "", terminalRequired("el ingreso de API key requiere una terminal interactiva")
 	}
 	label := fmt.Sprintf("OpenAI · API key · %s · %s\n%s", p.ID, p.Model, purpose)
 	key, err := d.readSecret(cmd.Context(), label, input, output)

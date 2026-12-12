@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -30,6 +31,7 @@ func newCommand() *cobra.Command {
 		profiles: auth.UserProfiles, keys: auth.Keyring{}, readSecret: tui.ReadSecret,
 		openai:   func(key, model string) openAISession { return provider.NewOpenAI(key, model) },
 		runTUI:   tui.Run,
+		runHome:  tui.RunHome,
 		terminal: isTerminal,
 	})
 }
@@ -51,6 +53,7 @@ type dependencies struct {
 	readSecret func(context.Context, string, io.Reader, io.Writer) (string, error)
 	openai     func(key, model string) openAISession
 	runTUI     func(context.Context, provider.Streamer, string, bool, io.Reader, io.Writer) error
+	runHome    func(context.Context, tui.HomeActions, io.Reader, io.Writer) error
 	terminal   func(any) bool
 }
 
@@ -68,13 +71,16 @@ func commands(d dependencies) *cobra.Command {
 			input := cmd.InOrStdin()
 			output := cmd.OutOrStdout()
 			if !d.terminal(input) || !d.terminal(output) {
-				return errors.New("gear requiere una terminal interactiva. Ejecutá gear sin redirecciones o usá gear --help")
+				return terminalRequired("gear requiere una terminal interactiva. Ejecutá gear sin redirecciones o usá gear --help")
 			}
 			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel()
 			if !cmd.Flags().Changed("profile") {
 				if ephemeral || cmd.Flags().Changed("model") {
 					return errors.New("--ephemeral y --model requieren --profile")
+				}
+				if d.runHome != nil {
+					return d.runHome(ctx, d.homeActions(), input, output)
 				}
 				return d.runTUI(ctx, provider.Fake{Delay: 400 * time.Millisecond}, "Proveedor simulado", false, input, output)
 			}
@@ -119,4 +125,11 @@ func commands(d dependencies) *cobra.Command {
 func isTerminal(stream any) bool {
 	file, ok := stream.(interface{ Fd() uintptr })
 	return ok && term.IsTerminal(file.Fd())
+}
+
+func terminalRequired(message string) error {
+	if runtime.GOOS == "windows" && os.Getenv("MSYSTEM") != "" {
+		message += ". Si usás Git Bash con mintty, compilá con go build -o gear.exe ./cmd/gear y ejecutá winpty ./gear.exe en una terminal sin redirecciones"
+	}
+	return errors.New(message)
 }

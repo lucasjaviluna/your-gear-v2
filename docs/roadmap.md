@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C y el spike de H0.D están implementados. La aceptación de H0.D, H0.5 y H1–H14 siguen pendientes.
+Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. Quedan pendientes la aceptación de H0.D y H0.5, y los hitos H1–H14.
 
 ## Hitos e incrementos
 
@@ -42,7 +42,9 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 **Aceptación:** recorridos completos para simulador, API key y ChatGPT sin cambiar silenciosamente de modalidad o costo; cancelación y reintento sin corromper estado; texto y controles utilizables en terminales pequeñas; pruebas automatizadas de estados y navegación y pruebas manuales documentadas en Windows, Linux y macOS, incluidas restauración de terminal y accesibilidad básica. Registrar evidencia real por modalidad sin secretos y distinguir pruebas pendientes o no disponibles. Las pruebas reales restantes de H0.D mantienen sus propios criterios.
 
 ## Próximo paso
-Iniciar H0.5.A y avanzar en paralelo con la validación real restante de H0.D, que cubre autenticación, streaming y tool calling.
+Completar la validación manual de H0.5 y avanzar en paralelo con la validación real restante de H0.D, que cubre autenticación, streaming y tool calling.
+
+H0.5.A–C incorporan conversación multilínea, menú de perfiles, conexión y diagnóstico en la TUI. Hay evidencia manual reportada de conversación en PowerShell y del cursor en Git Bash con `winpty`. Queda pendiente validar el recorrido completo de perfiles con cuentas reales y realizar las pruebas manuales de Linux y macOS.
 
 El spike aislado `gear test-tool` implementa una función inocua y su resultado correlacionado en dos solicitudes de streaming. Los fixtures HTTPS comprueban ambas configuraciones de transporte. El usuario informó una ejecución exitosa con una cuenta real del plan ChatGPT y el modelo `gpt-6-luna`: la respuesta mostró `GEAR_TEST_OK` y el comando confirmó la finalización. Es evidencia de ese recorrido, no de todo el gate. Quedan pendientes la prueba real de API key y los demás escenarios de autenticación y recuperación. H0.D no está aceptado.
 
