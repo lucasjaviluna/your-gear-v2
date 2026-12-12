@@ -5,22 +5,19 @@ import (
 	"time"
 )
 
-// Event carries a text delta or a terminal error. Closing the stream
-// without an error signals completion.
-type Event struct {
-	Text string
-	Err  error
-}
-
 // Fake streams a deterministic response locally.
 type Fake struct {
 	Delay time.Duration
 }
 
-func (f Fake) Stream(ctx context.Context, prompt string) <-chan Event {
+func (f Fake) Stream(ctx context.Context, messages []Message) <-chan Event {
 	events := make(chan Event)
 	go func() {
 		defer close(events)
+		if len(messages) == 0 {
+			return
+		}
+		prompt := messages[len(messages)-1].Text
 		for _, text := range []string{
 			"Recibí tu mensaje: ",
 			prompt,
