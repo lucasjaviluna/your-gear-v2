@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
 )
 
@@ -26,12 +27,6 @@ func Run(ctx context.Context, source provider.Streamer, identity string, reportU
 	return err
 }
 
-type streamMsg struct {
-	turn  uint64
-	event provider.Event
-	open  bool
-}
-
 type chat struct {
 	ctx          context.Context
 	source       provider.Streamer
@@ -40,8 +35,8 @@ type chat struct {
 	width        int
 	help         bool
 	backToHome   bool
-	usage        *provider.Usage
-	messages     []provider.Message
+	usage        *agent.Usage
+	messages     []agent.Message
 	pending      string
 	reply        strings.Builder
 	input        textarea.Model
@@ -52,9 +47,9 @@ type chat struct {
 	history      viewport.Model
 	transcript   strings.Builder
 	status       string
-	turn         uint64
+	turn         agent.TurnID
 	cancel       context.CancelFunc
-	events       <-chan provider.Event
+	events       <-chan agent.Event
 }
 
 func newChat(ctx context.Context, source provider.Streamer) *chat {
@@ -144,34 +139,35 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, nil
 		}
-	case streamMsg:
-		if m.cancel == nil || msg.turn != m.turn {
+	case agent.Event:
+		if m.cancel == nil || msg.Turn != m.turn {
 			return m, nil
 		}
-		if msg.event.Err != nil {
+		switch msg.Kind {
+		case agent.TurnFailed:
 			m.retryPrompt = m.pending
-			m.endTurn("Error del proveedor: " + msg.event.Err.Error())
+			m.endTurn("Error del proveedor: " + msg.Err.Error())
 			return m, nil
-		}
-		if !msg.open {
+		case agent.TurnCancelled:
+			m.endTurn("Cancelado")
+			return m, nil
+		case agent.TurnCompleted:
 			m.retryPrompt = ""
 			m.messages = append(m.messages,
-				provider.Message{Role: "user", Text: m.pending},
-				provider.Message{Role: "assistant", Text: m.reply.String()},
+				agent.Message{Role: agent.User, Text: m.pending},
+				agent.Message{Role: agent.Assistant, Text: m.reply.String()},
 			)
 			m.endTurn("Completado")
 			return m, nil
-		}
-		if msg.event.Usage != nil {
-			m.usage = msg.event.Usage
-		}
-		if msg.event.Text != "" {
+		case agent.UsageUpdated:
+			m.usage = msg.Usage
+		case agent.ModelDelta:
 			text := strings.Map(func(r rune) rune {
 				if unicode.IsControl(r) && r != '\t' && r != '\n' {
 					return -1
 				}
 				return r
-			}, msg.event.Text)
+			}, msg.Text)
 			m.reply.WriteString(text)
 			m.transcript.WriteString(text)
 			m.updateHistory()
@@ -198,12 +194,11 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.status = "Generando…"
 	m.usage = nil
 	m.pending = prompt
-	m.turn++
 	ctx, cancel := context.WithCancel(m.ctx)
 	m.cancel = cancel
-	messages := append([]provider.Message(nil), m.messages...)
-	messages = append(messages, provider.Message{Role: "user", Text: prompt})
-	m.events = m.source.Stream(ctx, messages)
+	messages := append([]agent.Message(nil), m.messages...)
+	messages = append(messages, agent.Message{Role: agent.User, Text: prompt})
+	m.turn, m.events = agent.StartText(ctx, m.source, messages)
 	return nextEvent(m.events, m.turn)
 }
 
@@ -226,10 +221,13 @@ func (m *chat) endTurn(status string) {
 	}
 }
 
-func nextEvent(events <-chan provider.Event, turn uint64) tea.Cmd {
+func nextEvent(events <-chan agent.Event, turn agent.TurnID) tea.Cmd {
 	return func() tea.Msg {
 		event, open := <-events
-		return streamMsg{turn: turn, event: event, open: open}
+		if !open {
+			return agent.Event{Turn: turn, Kind: agent.TurnCancelled}
+		}
+		return event
 	}
 }
 

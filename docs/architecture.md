@@ -71,6 +71,8 @@ No repetir efectos de escritura/shell automáticamente tras un resultado ambiguo
 
 Eventos mínimos: turn.started, model.delta, tool.requested, tool.approval, tool.completed, usage.updated, turn.completed/failed/cancelled. IDs correlacionados, orden por sesión, sin secretos. Las interfaces se introducen cuando existe un consumidor real.
 
+H1.A introduce `internal/agent` como contrato interno. La TUI consume sus eventos de turno para la conversación de texto. Cada evento lleva un ID de turno único dentro del proceso y una secuencia dentro del turno. Un fallo o una cancelación no incorpora el turno parcial al contexto del proveedor. El historial estructurado valida que cada resultado de herramienta se refiera a una llamada pendiente y que cada llamada obtenga un solo resultado. El transporte de texto rechaza esos mensajes hasta que H1.B incorpore el flujo de herramientas.
+
 ## Layout objetivo
 ```text
 cmd/gear/main.go
