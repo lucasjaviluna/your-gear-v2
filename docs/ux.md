@@ -1,0 +1,48 @@
+# Experiencia de usuario
+
+Diseño conceptual; validar con pruebas de uso y no solo tests unitarios.
+
+## Primera ejecución
+```mermaid
+flowchart TD
+  A[gear] --> B[Seleccionar proveedor]
+  B --> C[Seleccionar modalidad disponible]
+  C --> D[Login navegador / ingresar API key / local]
+  D --> E{Validar credenciales}
+  E -->|OK| F[Seleccionar modelo compatible]
+  E -->|Error| G[Explicar error y acción]
+  G --> C
+  F --> H[Conversación TUI]
+```
+
+Todas las pantallas permiten volver, cancelar y obtener ayuda; errores nunca dejan un callejón sin salida. El modo no interactivo no intenta abrir una TUI ni pedir input inesperado. Si falla el navegador, ofrecer instrucciones oficiales aplicables al flujo o volver. Nunca mostrar una modalidad no soportada como disponible.
+
+## Pantalla principal conceptual
+```text
+ YOUR GEAR                  workspace · branch
+ OpenAI / ChatGPT plan     Model: <selected>
+ ------------------------------------------------
+ You > Refactoriza el servicio y agrega tests
+ Gear > Analizando dependencias...
+   Read service.go                       OK
+   Proposed edit                  [review]
+ ------------------------------------------------
+ Task: Refactor | Complexity: medium | Plan: 1/3
+ Context: 24% | Input/output tokens: <reported>
+ Memory: off | MCP: off
+ > _
+ /model /login /memory /stats /help
+```
+Valores ilustrativos; campos avanzados aparecen al implementar su hito. No inventar tokens, porcentaje de contexto o saldo.
+
+## Interacción
+- Conversación con streaming, scroll, edición multilínea, historial de entrada, selección/copia según terminal.
+- Acciones visibles: cancelación, reintento seguro, cambio de perfil/modelo, ayuda.
+- Aprobación: herramienta, argumentos relevantes, diff y alcance; aceptar, rechazar, volver. Mostrar claramente si una acción puede tener efectos.
+- Estados de sesión: idle, running, awaiting approval, cancelled, failed, completed. No bloquear UI durante IO.
+- Clasificación y plan editables/revisables según workflow; aprobar tareas complejas antes de ejecutar.
+- Comandos previstos: /help, /model, /login, /logout, /session, /stats, /memory, /mcp.
+- Activación/desactivación de conectores sin reinstalar ni perder datos; estado y diagnóstico accesibles.
+
+## Criterios UX
+Navegación por teclado; adaptación a tamaño de terminal y colores reducidos; contraste y estados textuales; errores con causa y acción; restaurar terminal en salida y cancelación. Probar manualmente en Windows, Linux y macOS con escenarios reales. Medir éxito de onboarding, tiempo hasta primer mensaje y recuperación de fallos; fijar objetivos tras baseline.

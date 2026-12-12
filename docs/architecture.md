@@ -1,0 +1,84 @@
+# Arquitectura inicial
+
+Estado: diseño, no implementación. Referencia: [BYO Coding Agent](https://www.byoharness.dev/), de carácter educativo; se implementará una solución propia y robusta.
+
+## Stack
+| Área | Selección |
+|---|---|
+| Core | Go, context.Context, goroutines, channels, standard library |
+| CLI | Cobra |
+| TUI | Bubble Tea, Bubbles, Lip Gloss |
+| Modelos | OpenAI Go SDK / transporte oficial según auth; Anthropic Go SDK; Ollama HTTP |
+| Motores externos | SDK oficial de Copilot y adaptadores explícitos, opcionales |
+| Auth | API keys, OAuth 2.0/PKCE cuando corresponda, keyring OS |
+| Persistencia | SQLite; driver y migraciones por definir antes de H3 |
+| MCP | SDK oficial Go |
+| Memoria | Your Team Knowledge (YTK), mediante contrato desacoplado |
+| Telemetría | slog, OpenTelemetry cuando aporte valor |
+| Calidad y release | Go testing, GitHub Actions, GoReleaser |
+
+Go y el motor propio son decisiones aceptadas; las librerías concretas son propuestas sujetas a compatibilidad, licencias y pruebas. Fijar versiones reproducibles al implementar.
+
+## Componentes
+
+```mermaid
+flowchart TD
+  UI[CLI / TUI] --> APP[Application / session commands]
+  APP --> AG[Agent runtime]
+  AG --> CTX[Context manager]
+  AG --> PROV[Model provider]
+  PROV --> AUTH[Auth profiles / credential store]
+  AG --> TOOLS[Tool registry / executor]
+  TOOLS --> PERM[Permission gate]
+  PERM --> WS[Workspace / shell / MCP]
+  AG --> SESS[Session store]
+  CTX --> MEM[Optional memory connector / YTK]
+  AG --> EVT[Events / observability]
+  EVT --> UI
+  APP --> EXT[Optional external engine adapters]
+```
+
+- UI: envía comandos y renderiza eventos; no conoce secretos ni protocolos de modelo.
+- Runtime: controla turnos, streaming, tool calls, cancelación, presupuestos y terminación.
+- Provider: normaliza mensajes, llamadas a herramientas, uso y capacidades; no ejecuta herramientas.
+- Auth: resuelve un perfil explícito, entrega credenciales al transporte y gestiona expiración.
+- Tools: esquema, validación, autorización previa, ejecución y resultados acotados.
+- Context: presupuesto, instrucciones del proyecto y compactación preservando pares tool call/result.
+- Sessions: historial, checkpoints, estados e identidad de proveedor/modelo.
+- Memory: recuperación/guardado opcionales; YTK independiente, sin acceso directo a su DB.
+- MCP: descubrimiento, configuración y ejecución bajo la misma política de permisos.
+- External engines: contrato distinto del proveedor de inferencia; capabilities y control propios.
+- Events: metadatos estructurados, métricas y proyección de estado para UI.
+
+## Ciclo agéntico
+
+1. Recibir input y resolver sesión, perfil, capacidades y presupuesto.
+2. Preparar contexto y enviar petición cancelable al proveedor.
+3. Consumir stream; acumular texto y tool calls completos y válidos.
+4. Si hay tool calls, verificar esquema, límites y permisos; ejecutar solo autorizadas.
+5. Agregar resultados correlacionados por ID, persistir checkpoint y repetir.
+6. Terminar por respuesta final, cancelación, límite, error o solicitud de intervención. Publicar estado y uso real o desconocido.
+
+No repetir efectos de escritura/shell automáticamente tras un resultado ambiguo. Distinguir reintento de transporte de recuperación de tarea.
+
+## Contratos conceptuales (no API definitiva)
+
+- ModelProvider: Stream(ctx, request) -> eventos / error; Capabilities y catálogo de modelos.
+- AuthProfile / CredentialStore: Resolve, Refresh, Revoke/Forget; alcance por cuenta y modalidad.
+- Tool: Spec, Validate, Execute(ctx, input); PermissionPolicy: Decide.
+- SessionStore: Append, Load, Checkpoint; MemoryConnector: Retrieve, Save, Health.
+- EventSink: Publish; ExternalEngine: Run/Cancel con capabilities declaradas.
+
+Eventos mínimos: turn.started, model.delta, tool.requested, tool.approval, tool.completed, usage.updated, turn.completed/failed/cancelled. IDs correlacionados, orden por sesión, sin secretos. Las interfaces se introducen cuando existe un consumidor real.
+
+## Layout objetivo
+```text
+cmd/gear/main.go
+internal/{agent,auth,provider,adapter,tools,permissions,context,session,memory,mcp,config,telemetry,tui}/
+docs/
+tests/
+.github/
+go.mod
+go.sum
+```
+Crear paquetes de forma incremental, no scaffolding vacío. Evitar dependencias cíclicas: runtime depende de contratos, adaptadores de infraestructura los implementan, composición en cmd. La TUI nunca llama al proveedor directamente.

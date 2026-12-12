@@ -1,0 +1,34 @@
+# Roadmap de Your Gear V2
+
+Estado inicial: todos los hitos pendientes. Fecha de registro: 2026-12-12. H0 es el siguiente. Los hitos no son promesas de fecha ni de capacidades ya existentes.
+
+## Hitos e incrementos
+
+| Hito | Incrementos / entregables | Criterios de aceptación / evidencia |
+|---|---|---|
+| H0 Fundaciones y auth | A: Go, CLI/TUI mínima, CI, fake provider. B: perfiles, keyring, API key OpenAI. C: OAuth ChatGPT y diagnóstico. D: streaming y tool-call spike, pruebas reales. | Onboarding reversible; API key y plan elegible probados separadamente; gate completo de [auth](providers-auth.md); sin fallback silencioso. |
+| H1 Agent loop | A: contratos mensajes/eventos. B: turnos streaming y tool calls. C: cancelación, budgets y terminación. | Fixtures de múltiples turnos, llamadas y errores; límites y cancelación reproducibles. |
+| H2 Tools y seguridad | A: lectura/listado/búsqueda. B: escritura/edición con diff. C: shell, permisos, rutas, límites. | Rechazos sin efectos; pruebas de traversal/symlinks, timeout, output cap y aprobaciones. |
+| H3 Sesiones | A: SQLite y migraciones. B: historial/checkpoint. C: reanudación y diagnóstico. | Reinicio conserva sesiones; estado incompleto visible; no reejecutar efectos ambiguos. |
+| H4 Contexto | A: instrucciones AGENTS.md y presupuesto. B: compactación. C: caching y evaluación. | Contexto respeta límite y mantiene integridad de tool calls; uso estimado separado del real. |
+| H5 Proveedores | A: Anthropic API y Ollama. B: Gemini/OpenRouter según evaluación. C: Copilot SDK opcional. | Matriz de capabilities, tests contractuales y smoke autorizado por integración; sin auth no permitida. |
+| H6 Clasificación | A: esquema y clasificador LLM. B: routing y complejidad. C: evaluación, override y fallback seguro. | Dataset versionado, métricas por clase, override visible; clasificación no ejecuta acciones. |
+| H7 Planificación/SDD | A: plan, aprobación y edición. B: workflow specs/implementación/verificación. C: modo directo vs SDD. | Plan editable; trazas y criterios verificables; benchmarks comparables con/sin SDD. |
+| H8 YTK | A: conector y health. B: instalación/config opcional. C: memoria, activación/desactivación y reactivación. | Sin YTK funciona normal; al desactivar no se envía contexto ni se borra DB; al reactivar se reutiliza instancia compatible. |
+| H9 MCP/skills | A: config y descubrimiento MCP. B: permisos, lifecycle y errores. C: skills y extensiones. | Servidor caído no rompe core; tools externas pasan gate; skills con alcance y procedencia. |
+| H10 Subagentes | A: contratos y contexto aislado. B: planner/reviewer. C: límites, concurrencia y cancelación. | Delegación acotada, presupuestos compartidos, permisos no escalables y resultados correlacionados. |
+| H11 Observabilidad | A: eventos, logs y uso. B: métricas/trazas por tarea. C: reportes/exportación opt-in. | Tokens/latencia/modelos/workflows trazables; redacción de secretos; estimaciones marcadas. |
+| H12 Robustez | A: taxonomía errores/retries. B: checkpoints y recuperación. C: fallos inyectados, concurrencia. | Fallos reproducibles, backoff acotado, cancelación y ausencia de duplicación de efectos. |
+| H13 Distribución | A: builds Windows/Linux/macOS. B: GoReleaser y checksums. C: instalación, actualización y rollback. | Binarios verificados en matriz; smoke limpio por OS; documentación de instalación y recuperación. |
+| H14 Preproducción | A: tareas reales y onboarding. B: comparación con/sin SDD, rendimiento y tokens. C: correcciones y release candidate. | Evidencias manuales y automatizadas, límites conocidos, reporte de resultados y decisión de salida. |
+
+## Dependencias y ejecución
+H0 bloquea H1 como compromiso de producto (se permiten prototipos aislados). H1 precede herramientas y sesiones; H3 precede recuperación durable, H4 precede compactación avanzada y memoria contextual; H6 precede routing de H7. H8/H9/H10 dependen de contratos de permisos, contexto y sesión. Seguridad, UX, telemetría básica y manejo de errores comienzan temprano, aunque tengan hitos específicos de madurez. H13 requiere matriz estable; H14 requiere capacidades comprometidas verificadas.
+
+Agrupar incrementos coherentes en un PR cuando sea viable; no agrupar cambios riesgosos solo por cantidad. Cada PR indica hito, alcance, tests, cambios de diseño y pendientes. No cerrar por merge solamente: distinguir implementado, validado y bloqueado. Evidencia real requerida para auth, TUI y distribución.
+
+## Definición de terminado
+Código y docs alineados; tests y CI verdes; escenarios manuales cuando aplican; sin secretos ni regresiones conocidas críticas; criterios de aceptación evidenciados; limitaciones registradas. No marcar validación manual como superada sin resultados reales.
+
+## Próximo paso
+H0.A: módulo Go, comando gear, TUI mínima con provider fake, cancelación y pipeline CI. H0.B/C/D validan auth y riesgo de inferencia por suscripción antes del resto.
