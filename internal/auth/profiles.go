@@ -20,6 +20,7 @@ import (
 const (
 	OpenAIProvider = "openai"
 	APIKeyMode     = "api-key"
+	ChatGPTMode    = "chatgpt"
 )
 
 var (
@@ -40,13 +41,17 @@ func (p Profile) validate() error {
 	if !profileID.MatchString(p.ID) {
 		return errors.New("el perfil debe empezar con una letra minúscula y usar hasta 32 letras minúsculas, dígitos o guiones")
 	}
-	if p.Provider != OpenAIProvider || p.Mode != APIKeyMode {
+	if p.Provider != OpenAIProvider || (p.Mode != APIKeyMode && p.Mode != ChatGPTMode) {
 		return errors.New("el proveedor o la modalidad del perfil no están disponibles")
 	}
-	if !modelID.MatchString(p.Model) || strings.HasPrefix(p.Model, "sk-") {
+	if (p.Mode == APIKeyMode || p.Model != "") && !IsModelID(p.Model) {
 		return errors.New("indicá un identificador de modelo de OpenAI válido con --model")
 	}
 	return nil
+}
+
+func IsModelID(model string) bool {
+	return modelID.MatchString(model) && !strings.HasPrefix(model, "sk-")
 }
 
 type Profiles struct {
@@ -62,24 +67,26 @@ func UserProfiles() (Profiles, error) {
 }
 
 func (s Profiles) AddOpenAI(ctx context.Context, id, model string) (Profile, error) {
-	p := Profile{ID: id, Provider: OpenAIProvider, Mode: APIKeyMode, Model: model, CredentialRef: rand.Text()}
+	return s.add(ctx, id, model, APIKeyMode)
+}
+
+func (s Profiles) AddChatGPT(ctx context.Context, id, model string) (Profile, error) {
+	return s.add(ctx, id, model, ChatGPTMode)
+}
+
+func (s Profiles) add(ctx context.Context, id, model, mode string) (Profile, error) {
+	p := Profile{ID: id, Provider: OpenAIProvider, Mode: mode, Model: model, CredentialRef: rand.Text()}
 	if err := p.validate(); err != nil {
 		return Profile{}, err
 	}
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return Profile{}, err
 	}
-	lock := flock.New(filepath.Join(s.Dir, ".lock"))
-	lockCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	locked, err := lock.TryLockContext(lockCtx, 50*time.Millisecond)
+	unlock, err := lockFile(ctx, filepath.Join(s.Dir, ".lock"))
 	if err != nil {
-		return Profile{}, fmt.Errorf("no se pudo bloquear la configuración de perfiles: %w", err)
+		return Profile{}, err
 	}
-	if !locked {
-		return Profile{}, errors.New("la configuración de perfiles está ocupada")
-	}
-	defer lock.Close()
+	defer unlock()
 	path := s.path(id)
 	if _, err := os.Lstat(path); err == nil {
 		return Profile{}, fmt.Errorf("el perfil %s ya existe", id)
@@ -94,6 +101,18 @@ func (s Profiles) AddOpenAI(ctx context.Context, id, model string) (Profile, err
 		return Profile{}, fmt.Errorf("no se pudo guardar el perfil: %w", err)
 	}
 	return p, nil
+}
+
+func lockFile(ctx context.Context, path string) (func(), error) {
+	lock := flock.New(path)
+	lockCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	locked, err := lock.TryLockContext(lockCtx, 50*time.Millisecond)
+	if err != nil || !locked {
+		_ = lock.Close()
+		return nil, errors.New("la configuración o sesión está ocupada o no se pudo abrir. Reintentá")
+	}
+	return func() { _ = lock.Close() }, nil
 }
 
 func (s Profiles) Get(id string) (Profile, error) {

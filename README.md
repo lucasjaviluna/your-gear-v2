@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0.A y H0.B implementados. La CLI admite el proveedor simulado y perfiles OpenAI con API key. La validación con una cuenta real y la modalidad de suscripción siguen pendientes.
+**Estado:** H0.A–C implementados. La CLI admite el simulador, perfiles OpenAI con API key y perfiles de ChatGPT por OAuth. La aceptación con cuentas reales sigue pendiente en H0.D.
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
@@ -23,6 +23,22 @@ El proveedor simulado funciona sin credenciales y sin llamadas de red. El histor
 3. Ejecutá `gear --profile trabajo` y enviá un mensaje. La TUI muestra el perfil, la modalidad, el modelo y los tokens que OpenAI informa. La conversación usa la facturación por API de ese proyecto.
 
 Usá `gear profiles list` para ver los perfiles. Cada perfil tiene un modelo fijo. Para elegir otro, creá y seleccioná otro perfil explícitamente. Si el keyring está deshabilitado o bloqueado, `gear --profile trabajo --ephemeral` solicita una clave para esa ejecución. Repetí `gear login --profile trabajo` para rotar la clave. `gear logout --profile trabajo` borra la copia local y conserva el perfil. Para revocarla en origen, usá el panel del proyecto.
+
+## Usar el plan de ChatGPT
+
+Con un plan, una cuenta y un workspace elegibles para [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source), ejecutá:
+
+```text
+gear profiles add personal --chatgpt
+gear login --profile personal
+gear doctor --profile personal --online
+gear models --profile personal
+gear --profile personal --model MODELO
+```
+
+Elegí la cuenta y el workspace en el navegador y concedé el permiso de uso del plan. Usá como `MODELO` un identificador del catálogo. La TUI muestra la cuenta vinculada y el modelo de la ejecución. Consultá el consumo en [Ajustes de ChatGPT → Uso](https://chatgpt.com/settings/usage).
+
+Si preferís abrir el navegador vos, agregá `--no-browser` al login. Si falta el permiso del plan, usá `gear login --profile personal --consent`. `gear logout --profile personal` cierra la sesión y conserva el registro de esa cuenta para reconectarla.
 
 ## Dirección
 
@@ -48,4 +64,4 @@ Referencia educativa: [Build Your Own Coding Agent](https://www.byoharness.dev/)
 
 ## Contribución y estado
 
-Cada incremento tendrá un PR, pruebas reproducibles y actualización del roadmap cuando corresponda. H0.C incorpora OAuth de ChatGPT y diagnóstico. El Hito 0 completo incluye la validación de la ruta de suscripción antes de comprometer el resto de la implementación.
+Cada incremento tendrá un PR, pruebas reproducibles y actualización del roadmap cuando corresponda. H0.D valida ambas modalidades con cuentas reales y completa el spike de streaming y tool calling.

@@ -6,7 +6,7 @@ Requisito: soportar API key y acceso por suscripción autorizado desde el Hito 0
 
 | Proveedor | API key | Suscripción / ruta |
 |---|---|---|
-| OpenAI | Responses API oficial implementada en H0.B, prueba real pendiente | Sign in with ChatGPT para OSS/local; validar elegibilidad y capacidades H0 |
+| OpenAI | Responses API oficial implementada en H0.B, prueba real pendiente | Sign in with ChatGPT para OSS/local implementado en H0.C, prueba real pendiente |
 | GitHub Copilot | BYOK según SDK | SDK oficial, motor externo opcional H5 |
 | Anthropic | API oficial | No ofrecer login Claude.ai de terceros; restricciones explícitas |
 | Gemini | API oficial, evaluar H5 | No comprometida; verificar autorización específica |
@@ -21,7 +21,7 @@ Fuentes oficiales (consultadas 2026-12-12):
 ## OpenAI
 La documentación de OpenAI contempla inferencia elegible mediante Responses API con autorización del plan de ChatGPT para apps OSS/locales. No otorga acceso a chats personales. El soporte documentado no demuestra que nuestro cliente ya funcione ni que todo modelo o endpoint sea elegible.
 
-H0: implementar registro OAuth conforme al flujo oficial, identidad de host estable y opaca (ext_agent_host_id), scopes mínimos, selección de workspace y consentimiento. Usar PKCE y state según las especificaciones oficiales; callback loopback seguro si admitido. Guardar identificadores y credenciales de forma separada, respetar expiración, rotación, renovación y revocación. Verificar scopes, headers, registro, endpoints y catálogo en las guías actuales durante implementación; no reutilizar client IDs ajenos.
+H0.C implementa el [registro y login OAuth para apps abiertas](https://developers.openai.com/siwc/token-sharing-open-source/sign-in). H0.D registra la ejecución con cuentas reales, restricciones y capacidades verificadas.
 
 Mantener transportes diferenciados si las modalidades requieren headers o parámetros distintos. API key utiliza la API oficial y no hereda autorización de suscripción.
 
@@ -45,6 +45,18 @@ Con un proyecto autorizado y un modelo que admita Responses, seguí el [flujo de
 - Serializar refresh concurrentes por perfil; ante expiración irrecuperable pedir reautorización.
 - No extraer tokens de clientes privados ni imitar sus protocolos.
 - No cambiar a API key, otra cuenta o modelo con diferente costo sin confirmación. No reintentar indefinidamente un 401/403/429; explicar límites y alternativas.
+
+## Plan de ChatGPT en H0.C
+
+Cada perfil representa una conexión. El navegador permite escoger la cuenta y el workspace, y OpenAI emite el ID de cliente del registro. El callback en `127.0.0.1` valida state y usa PKCE S256. El ID token se verifica con el JWKS de OpenAI, issuer, audiencia, vencimiento y nonce. Al reautorizar se exige el sujeto de la conexión guardada. Se conserva un UUID opaco y estable para el host y se usa el cliente emitido para renovar o cerrar la sesión.
+
+La sesión se guarda cifrada y se reemplaza de forma atómica. La llave de cifrado de cada perfil vive en el keyring nativo y la renovación se serializa entre procesos. La modalidad requiere `resource.invoke` y `chatgpt.tokens.use.direct` antes de consultar el catálogo o generar texto. Un login con identidad verificada y permiso de plan ausente queda guardado para pedir consentimiento más adelante. El logout intenta revocar el refresh token mediante discovery y conserva la identidad y el cliente para un futuro login. Se informa si quedó pendiente confirmar la revocación remota.
+
+`gear doctor --profile PERFIL` muestra el estado local. Con `--online` verifica el acceso al catálogo del plan. El catálogo muestra los modelos visibles de la cuenta y la TUI usa el slug elegido. Los turnos usan el endpoint público Responses, envían el historial de texto necesario, mantienen `store: false` y se reciben por streaming. Los errores del plan conservan el estado HTTP, la forma del error, los códigos reconocidos y el ID de solicitud cuando está disponible. El consumo del plan se consulta en [Ajustes de ChatGPT → Uso](https://chatgpt.com/settings/usage). [Modelos e inferencia](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) · [Límites de la preview](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
+
+### Prueba real del plan
+
+Seguí el [flujo del README](../README.md#usar-el-plan-de-chatgpt) con una cuenta autorizada. Registrá workspace, modalidad, modelo y resultados sin copiar códigos ni tokens. Confirmá el catálogo, un turno que llega a `response.completed`, la continuidad tras reiniciar, una renovación, el permiso denegado y el cierre de sesión. Revisá el consumo del plan en ChatGPT. H0.D registra esta evidencia y prueba tool calling por separado.
 
 ## Gate de aceptación H0
 Validar con cuentas reales autorizadas, sin publicar credenciales:

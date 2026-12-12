@@ -11,14 +11,23 @@ import (
 func (d dependencies) profileCommands() *cobra.Command {
 	root := &cobra.Command{Use: "profiles", Short: "Administrá los perfiles locales"}
 	var model string
+	var chatgpt bool
 	add := &cobra.Command{
 		Use:   "add <perfil>",
-		Short: "Creá un perfil de OpenAI con un modelo explícito",
+		Short: "Creá un perfil de OpenAI por API key o plan de ChatGPT",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			profiles, err := d.profiles()
 			if err != nil {
 				return err
+			}
+			if chatgpt {
+				p, err := profiles.AddChatGPT(cmd.Context(), args[0], model)
+				if err != nil {
+					return err
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "Perfil %s creado para ChatGPT. Usá gear login --profile %s.\n", p.ID, p.ID)
+				return nil
 			}
 			p, err := profiles.AddOpenAI(cmd.Context(), args[0], model)
 			if err != nil {
@@ -29,7 +38,7 @@ func (d dependencies) profileCommands() *cobra.Command {
 		},
 	}
 	add.Flags().StringVar(&model, "model", "", "Identificador exacto del modelo de OpenAI")
-	_ = add.MarkFlagRequired("model")
+	add.Flags().BoolVar(&chatgpt, "chatgpt", false, "Vincular el perfil a un plan de ChatGPT")
 	list := &cobra.Command{
 		Use: "list", Short: "Mostrá los perfiles y modelos configurados", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -64,12 +73,19 @@ func (d dependencies) getProfile(id string) (auth.Profile, error) {
 
 func (d dependencies) loginCommand() *cobra.Command {
 	var profileID string
+	var manual, consent bool
 	cmd := &cobra.Command{
-		Use: "login", Short: "Validá y guardá una API key de OpenAI para un perfil", Args: cobra.NoArgs,
+		Use: "login", Short: "Conectá el perfil con OpenAI o con el plan de ChatGPT", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := d.getProfile(profileID)
 			if err != nil {
 				return err
+			}
+			if p.Mode == auth.ChatGPTMode {
+				return d.loginChatGPT(cmd, p, manual, consent)
+			}
+			if manual || consent {
+				return errors.New("--no-browser y --consent están disponibles para perfiles de ChatGPT")
 			}
 			key, err := d.promptKey(cmd, p, "Guardar en el keyring del sistema")
 			if err != nil {
@@ -89,17 +105,22 @@ func (d dependencies) loginCommand() *cobra.Command {
 		},
 	}
 	requireProfile(cmd, &profileID)
+	cmd.Flags().BoolVar(&manual, "no-browser", false, "Mostrá el enlace local de inicio de sesión")
+	cmd.Flags().BoolVar(&consent, "consent", false, "Pedí de nuevo el permiso del plan de ChatGPT")
 	return cmd
 }
 
 func (d dependencies) logoutCommand() *cobra.Command {
 	var profileID string
 	cmd := &cobra.Command{
-		Use: "logout", Short: "Quitá la API key local de un perfil", Args: cobra.NoArgs,
+		Use: "logout", Short: "Cerrá la sesión del perfil seleccionado", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := d.getProfile(profileID)
 			if err != nil {
 				return err
+			}
+			if p.Mode == auth.ChatGPTMode {
+				return d.logoutChatGPT(cmd, p)
 			}
 			if err := d.keys.Delete(p.CredentialRef); err != nil {
 				return err
