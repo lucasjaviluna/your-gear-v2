@@ -14,10 +14,17 @@ var (
 	ErrKeyring    = errors.New("no se pudo acceder al keyring del sistema. Desbloquealo y reintentá, o iniciá con --ephemeral")
 )
 
-type Keyring struct{}
+type Keyring struct{ service string }
 
-func (Keyring) Get(id string) (string, error) {
-	key, err := keyring.Get(keyringService, id)
+func (k Keyring) namespace() string {
+	if k.service != "" {
+		return k.service
+	}
+	return keyringService
+}
+
+func (k Keyring) Get(id string) (string, error) {
+	key, err := keyring.Get(k.namespace(), id)
 	switch {
 	case errors.Is(err, keyring.ErrNotFound):
 		return "", ErrKeyMissing
@@ -28,15 +35,15 @@ func (Keyring) Get(id string) (string, error) {
 	}
 }
 
-func (Keyring) Set(id, key string) error {
-	if err := keyring.Set(keyringService, id, []byte(key)); err != nil {
+func (k Keyring) Set(id, key string) error {
+	if err := keyring.Set(k.namespace(), id, []byte(key)); err != nil {
 		return ErrKeyring
 	}
 	return nil
 }
 
-func (Keyring) Delete(id string) error {
-	if err := keyring.Delete(keyringService, id); err != nil && !errors.Is(err, keyring.ErrNotFound) {
+func (k Keyring) Delete(id string) error {
+	if err := keyring.Delete(k.namespace(), id); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return ErrKeyring
 	}
 	return nil

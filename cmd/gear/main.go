@@ -57,6 +57,7 @@ type dependencies struct {
 func commands(d dependencies) *cobra.Command {
 	var profileID string
 	var ephemeral bool
+	var model string
 	root := &cobra.Command{
 		Use:           "gear",
 		Short:         "Abrí Your Gear con el simulador o un perfil de OpenAI",
@@ -72,14 +73,30 @@ func commands(d dependencies) *cobra.Command {
 			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel()
 			if !cmd.Flags().Changed("profile") {
-				if ephemeral {
-					return errors.New("--ephemeral requiere --profile")
+				if ephemeral || cmd.Flags().Changed("model") {
+					return errors.New("--ephemeral y --model requieren --profile")
 				}
 				return d.runTUI(ctx, provider.Fake{Delay: 400 * time.Millisecond}, "Proveedor simulado", false, input, output)
 			}
 			profile, err := d.getProfile(profileID)
 			if err != nil {
 				return err
+			}
+			if profile.Mode == auth.ChatGPTMode {
+				if ephemeral {
+					return errors.New("--ephemeral está disponible para perfiles de API key")
+				}
+				if cmd.Flags().Changed("model") {
+					profile.Model = model
+				}
+				source, identity, err := d.openChatGPT(ctx, profile)
+				if err != nil {
+					return err
+				}
+				return d.runTUI(ctx, source, identity, true, input, output)
+			}
+			if cmd.Flags().Changed("model") {
+				return errors.New("seleccioná el modelo de API key al crear el perfil")
 			}
 			source, err := d.openProfile(cmd, profile, ephemeral)
 			if err != nil {
@@ -94,7 +111,8 @@ func commands(d dependencies) *cobra.Command {
 	}
 	root.Flags().StringVar(&profileID, "profile", "", "Perfil de OpenAI para esta ejecución")
 	root.Flags().BoolVar(&ephemeral, "ephemeral", false, "Ingresar una API key para esta ejecución, sin usar el keyring")
-	root.AddCommand(d.profileCommands(), d.loginCommand(), d.logoutCommand())
+	root.Flags().StringVar(&model, "model", "", "Modelo de ChatGPT para esta ejecución")
+	root.AddCommand(d.profileCommands(), d.loginCommand(), d.logoutCommand(), d.modelsCommand(), d.doctorCommand())
 	return root
 }
 

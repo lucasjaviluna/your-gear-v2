@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A y H0.B están implementados. La prueba de OpenAI con credenciales reales y H0.C–D y H1–H14 siguen pendientes.
+Fecha de registro: 2026-12-12. H0.A–C están implementados. H0.D y H1–H14 siguen pendientes, incluida la aceptación con cuentas reales.
 
 ## Hitos e incrementos
 
@@ -31,7 +31,7 @@ Agrupar incrementos coherentes en un PR cuando sea viable; no agrupar cambios ri
 Código y docs alineados; tests y CI verdes; escenarios manuales cuando aplican; sin secretos ni regresiones conocidas críticas; criterios de aceptación evidenciados; limitaciones registradas. No marcar validación manual como superada sin resultados reales.
 
 ## Próximo paso
-H0.C incorpora OAuth ChatGPT y diagnóstico. H0.D cubre la validación real de las modalidades de autenticación, streaming y tool calling.
+H0.D cubre la validación real de las modalidades de autenticación, streaming y tool calling.
 
 ## Evidencia H0.A
 
@@ -42,3 +42,7 @@ La prueba con el ejecutable en una pseudoterminal de Windows comprobó que los f
 ## Evidencia H0.B
 
 Los tests con un servidor HTTPS local y credenciales sintéticas cubren validación del modelo, modalidad explícita, streaming y uso reportado, cancelación, HTTP 401/404/429 y finalización incompleta. Las pruebas de CLI cubren alta, listado, rotación fallida, logout y uso efímero sin leer ni escribir el keyring. En Windows, la prueba nativa con Credential Manager verificó guardado, lectura, rotación y eliminación de una credencial sintética; la pseudoterminal verificó el ingreso oculto, cancelación y restauración de la consola. La aceptación con una cuenta OpenAI autorizada sigue el [procedimiento de auth](providers-auth.md#prueba-real-de-api-key).
+
+## Evidencia H0.C
+
+Las pruebas con un servidor OAuth/HTTPS local y un JWKS de prueba verifican registro, state, PKCE, firma y nonce, continuidad de identidad, permiso ausente, rotación concurrente, revocación y almacenamiento cifrado. El transporte del plan tiene pruebas de catálogo, cuerpo de Responses y diagnósticos de admisión. En Windows se comprobó el diagnóstico de un perfil sin vincular y la lectura de una sesión sintética cifrada con una llave de Credential Manager. La prueba con cuenta ChatGPT real sigue en [H0.D](providers-auth.md#prueba-real-del-plan).

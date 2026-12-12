@@ -16,17 +16,21 @@ const openAIBaseURL = "https://api.openai.com/v1/"
 
 type OpenAI struct {
 	model     string
+	plan      bool
 	models    openai.ModelService
 	responses responses.ResponseService
 }
 
 func NewOpenAI(key, model string) *OpenAI {
-	client := &http.Client{
+	return newOpenAI(openAIBaseURL, key, model, openAIHTTP())
+}
+
+func openAIHTTP() *http.Client {
+	return &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
-	return newOpenAI(openAIBaseURL, key, model, client)
 }
 
 func newOpenAI(baseURL, key, model string, client *http.Client) *OpenAI {
@@ -79,12 +83,22 @@ func (p *OpenAI) stream(ctx context.Context, messages []Message, emit func(Event
 	for _, msg := range messages {
 		input = append(input, responses.ResponseInputItemParamOfMessage(msg.Text, responses.EasyInputMessageRole(msg.Role)))
 	}
-	stream := p.responses.NewStreaming(ctx, responses.ResponseNewParams{
-		Model:           shared.ResponsesModel(p.model),
-		Input:           responses.ResponseNewParamsInputUnion{OfInputItemList: input},
-		Store:           openai.Bool(false),
-		MaxOutputTokens: openai.Int(4096),
-	})
+	params := responses.ResponseNewParams{
+		Model: shared.ResponsesModel(p.model),
+		Input: responses.ResponseNewParamsInputUnion{OfInputItemList: input},
+		Store: openai.Bool(false),
+	}
+	if !p.plan {
+		params.MaxOutputTokens = openai.Int(4096)
+	}
+	var options []option.RequestOption
+	if p.plan {
+		options = append(options, option.WithMiddleware(planAdmission))
+	}
+	stream := p.responses.NewStreaming(ctx, params, options...)
+	if p.plan {
+		stream.WithEventsMode()
+	}
 	defer stream.Close()
 	var textReceived bool
 	for stream.Next() {
@@ -111,11 +125,23 @@ func (p *OpenAI) stream(ctx context.Context, messages []Message, emit func(Event
 			}
 			return
 		case "response.failed":
+			if p.plan {
+				fail(chatGPTError(0, string(event.Response.Error.Code), "", ""))
+				return
+			}
 			fail(errors.New("OpenAI no pudo generar la respuesta. Revisá el acceso y el estado de la API antes de reintentar"))
+			return
+		case "error":
+			fail(chatGPTError(0, event.Code, "", ""))
 			return
 		}
 	}
 	if err := stream.Err(); err != nil {
+		var diagnostic *chatGPTDiagnostic
+		if p.plan && errors.As(err, &diagnostic) {
+			fail(diagnostic)
+			return
+		}
 		fail(openAIError(err))
 	} else {
 		fail(errors.New("la conexión con OpenAI terminó antes de completar la respuesta"))
