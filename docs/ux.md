@@ -2,6 +2,8 @@
 
 Diseño conceptual; validar con pruebas de uso y no solo tests unitarios.
 
+El hito [H0.5](roadmap.md#h05-tui-para-capacidades-existentes) construye la TUI para las capacidades disponibles en H0. Las pantallas y controles de herramientas, sesiones, planificación y conectores se incorporan junto con sus respectivos hitos posteriores.
+
 ## Primera ejecución
 ```mermaid
 flowchart TD

@@ -1,12 +1,13 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C están implementados. H0.D y H1–H14 siguen pendientes, incluida la aceptación con cuentas reales.
+Fecha de registro: 2026-12-12. H0.A–C y el spike de H0.D están implementados. La aceptación de H0.D, H0.5 y H1–H14 siguen pendientes.
 
 ## Hitos e incrementos
 
 | Hito | Incrementos / entregables | Criterios de aceptación / evidencia |
 |---|---|---|
 | H0 Fundaciones y auth | A: Go, CLI/TUI mínima, CI, fake provider. B: perfiles, keyring, API key OpenAI. C: OAuth ChatGPT y diagnóstico. D: streaming y tool-call spike, pruebas reales. | Onboarding reversible; API key y plan elegible probados separadamente; gate completo de [auth](providers-auth.md); sin fallback silencioso. |
+| H0.5 TUI para capacidades existentes | A: conversación y navegación. B: onboarding, perfiles y modelos. C: diagnóstico, recuperación y pulido multiplataforma. | Flujos y criterios detallados en [H0.5](#h05-tui-para-capacidades-existentes); pruebas automatizadas y manuales con evidencia por plataforma. |
 | H1 Agent loop | A: contratos mensajes/eventos. B: turnos streaming y tool calls. C: cancelación, budgets y terminación. | Fixtures de múltiples turnos, llamadas y errores; límites y cancelación reproducibles. |
 | H2 Tools y seguridad | A: lectura/listado/búsqueda. B: escritura/edición con diff. C: shell, permisos, rutas, límites. | Rechazos sin efectos; pruebas de traversal/symlinks, timeout, output cap y aprobaciones. |
 | H3 Sesiones | A: SQLite y migraciones. B: historial/checkpoint. C: reanudación y diagnóstico. | Reinicio conserva sesiones; estado incompleto visible; no reejecutar efectos ambiguos. |
@@ -23,15 +24,25 @@ Fecha de registro: 2026-12-12. H0.A–C están implementados. H0.D y H1–H14 si
 | H14 Preproducción | A: tareas reales y onboarding. B: comparación con/sin SDD, rendimiento y tokens. C: correcciones y release candidate. | Evidencias manuales y automatizadas, límites conocidos, reporte de resultados y decisión de salida. |
 
 ## Dependencias y ejecución
-H0 bloquea H1 como compromiso de producto (se permiten prototipos aislados). H1 precede herramientas y sesiones; H3 precede recuperación durable, H4 precede compactación avanzada y memoria contextual; H6 precede routing de H7. H8/H9/H10 dependen de contratos de permisos, contexto y sesión. Seguridad, UX, telemetría básica y manejo de errores comienzan temprano, aunque tengan hitos específicos de madurez. H13 requiere matriz estable; H14 requiere capacidades comprometidas verificadas.
+H0.5 se desarrolla después de la implementación de H0 y antes de H1; la validación real restante de H0.D puede avanzar en paralelo. H0 bloquea la aceptación de H1 como compromiso de producto (se permiten prototipos aislados), y H0.5 debe completarse antes del desarrollo planificado de H1. Cada hito posterior incluye la integración y pruebas de TUI correspondientes a sus capacidades. H1 precede herramientas y sesiones; H3 precede recuperación durable, H4 precede compactación avanzada y memoria contextual; H6 precede routing de H7. H8/H9/H10 dependen de contratos de permisos, contexto y sesión. Seguridad, UX, telemetría básica y manejo de errores comienzan temprano, aunque tengan hitos específicos de madurez. H13 requiere matriz estable; H14 requiere capacidades comprometidas verificadas.
 
 Agrupar incrementos coherentes en un PR cuando sea viable; no agrupar cambios riesgosos solo por cantidad. Cada PR indica hito, alcance, tests, cambios de diseño y pendientes. No cerrar por merge solamente: distinguir implementado, validado y bloqueado. Evidencia real requerida para auth, TUI y distribución.
 
 ## Definición de terminado
 Código y docs alineados; tests y CI verdes; escenarios manuales cuando aplican; sin secretos ni regresiones conocidas críticas; criterios de aceptación evidenciados; limitaciones registradas. No marcar validación manual como superada sin resultados reales.
 
+## H0.5 TUI para capacidades existentes
+
+Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas. Mantener la CLI y las modalidades explícitas; no habilitar herramientas generales, sesiones persistentes ni capacidades de hitos posteriores. La función inocua de `test-tool` continúa siendo un diagnóstico aislado.
+
+- **H0.5.A — Conversación y navegación:** diseñar la pantalla principal y sus estados; streaming, scroll, edición multilínea e historial de entrada; ayuda y atajos visibles; cancelación y salida con restauración de terminal. Mostrar proveedor, modalidad, perfil, modelo y uso cuando se informe.
+- **H0.5.B — Onboarding y perfiles:** seleccionar simulador o perfil existente, crear perfiles, conectar API key o ChatGPT, elegir modelo disponible y entrar a conversar; permitir volver o cancelar, reintentar y cerrar sesión. Mantener ingreso oculto, keyring o modo efímero existente, consentimiento OAuth y selección explícita de cuenta, modalidad y modelo.
+- **H0.5.C — Diagnóstico y pulido:** exponer estados y diagnósticos existentes, errores con acciones recuperables, accesibilidad por teclado, redimensionamiento y colores reducidos; verificar que la interfaz permanezca receptiva durante operaciones de red y que no se filtre información sensible.
+
+**Aceptación:** recorridos completos para simulador, API key y ChatGPT sin cambiar silenciosamente de modalidad o costo; cancelación y reintento sin corromper estado; texto y controles utilizables en terminales pequeñas; pruebas automatizadas de estados y navegación y pruebas manuales documentadas en Windows, Linux y macOS, incluidas restauración de terminal y accesibilidad básica. Registrar evidencia real por modalidad sin secretos y distinguir pruebas pendientes o no disponibles. Las pruebas reales restantes de H0.D mantienen sus propios criterios.
+
 ## Próximo paso
-H0.D cubre la validación real de las modalidades de autenticación, streaming y tool calling.
+Iniciar H0.5.A y avanzar en paralelo con la validación real restante de H0.D, que cubre autenticación, streaming y tool calling.
 
 El spike aislado `gear test-tool` implementa una función inocua y su resultado correlacionado en dos solicitudes de streaming. Los fixtures HTTPS comprueban ambas configuraciones de transporte. El usuario informó una ejecución exitosa con una cuenta real del plan ChatGPT y el modelo `gpt-6-luna`: la respuesta mostró `GEAR_TEST_OK` y el comando confirmó la finalización. Es evidencia de ese recorrido, no de todo el gate. Quedan pendientes la prueba real de API key y los demás escenarios de autenticación y recuperación. H0.D no está aceptado.
 

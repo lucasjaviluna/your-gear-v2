@@ -62,7 +62,7 @@ La aceptación real de ambas modalidades todavía está pendiente; seguí el [ga
 | [Arquitectura](docs/architecture.md) | Componentes, stack, contratos y flujo |
 | [Autenticación y proveedores](docs/providers-auth.md) | Modalidades, seguridad y validaciones |
 | [Experiencia de usuario](docs/ux.md) | Onboarding, TUI, errores y accesibilidad |
-| [Roadmap](docs/roadmap.md) | Hitos 0–14, entregables, criterios y dependencias |
+| [Roadmap](docs/roadmap.md) | Hitos 0, 0.5 y 1–14, entregables, criterios y dependencias |
 | [Calidad y evaluación](docs/quality.md) | Pruebas, seguridad, métricas y releases |
 | [Decisiones](docs/decisions/0001-foundations.md) | Fundamentos aceptados y propuestas abiertas |
 
@@ -70,4 +70,4 @@ Referencia educativa: [Build Your Own Coding Agent](https://www.byoharness.dev/)
 
 ## Contribución y estado
 
-Cada incremento tendrá un PR, pruebas reproducibles y actualización del roadmap cuando corresponda. H0.D valida ambas modalidades con cuentas reales y completa el spike de streaming y tool calling.
+Cada incremento tendrá un PR, pruebas reproducibles y actualización del roadmap cuando corresponda. H0.D mantiene pendiente la aceptación con cuentas reales. H0.5 desarrollará la TUI para las capacidades existentes antes de H1; cada hito posterior ampliará la interfaz para sus propias funciones.
