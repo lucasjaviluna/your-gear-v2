@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Estado inicial: todos los hitos pendientes. Fecha de registro: 2026-12-12. H0 es el siguiente. Los hitos no son promesas de fecha ni de capacidades ya existentes.
+Fecha de registro: 2026-12-12. H0.A está implementado. H0.B–D y H1–H14 están pendientes.
 
 ## Hitos e incrementos
 
@@ -31,4 +31,10 @@ Agrupar incrementos coherentes en un PR cuando sea viable; no agrupar cambios ri
 Código y docs alineados; tests y CI verdes; escenarios manuales cuando aplican; sin secretos ni regresiones conocidas críticas; criterios de aceptación evidenciados; limitaciones registradas. No marcar validación manual como superada sin resultados reales.
 
 ## Próximo paso
-H0.A: módulo Go, comando gear, TUI mínima con provider fake, cancelación y pipeline CI. H0.B/C/D validan auth y riesgo de inferencia por suscripción antes del resto.
+H0.B incorpora perfiles, keyring y API key de OpenAI. H0.C y H0.D cubren OAuth ChatGPT, diagnóstico y la validación real de streaming y tool calling.
+
+## Evidencia H0.A
+
+La CI ejecuta formato, vet, tests, compilación y ayuda de la CLI en Windows, Linux y macOS. Linux y macOS ejecutan también el detector de carreras. Los tests cubren streaming, cancelación, eventos tardíos y ejecución sin terminal. El [README](../README.md#probar-h0a) documenta cómo probar el flujo interactivo.
+
+La prueba con el ejecutable en una pseudoterminal de Windows comprobó que los fragmentos aparecen antes de la finalización, Esc cancela el turno, el siguiente turno puede completarse y Ctrl+C restaura los modos de la consola al salir. La prueba interactiva en Linux y macOS queda pendiente.

@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: diseño, no implementación. Referencia: [BYO Coding Agent](https://www.byoharness.dev/), de carácter educativo; se implementará una solución propia y robusta.
+Estado: H0.A implementa la CLI, la TUI mínima y el proveedor simulado. Los contratos y componentes restantes describen el diseño objetivo. [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |
