@@ -110,3 +110,5 @@ Referencia educativa: [Build Your Own Coding Agent](https://www.byoharness.dev/)
 ## Contribución y estado
 
 Cada incremento tendrá un PR, pruebas reproducibles y actualización del roadmap cuando corresponda. H0.D mantiene pendiente la aceptación con cuentas reales. H0.5 desarrollará la TUI para las capacidades existentes antes de H1; cada hito posterior ampliará la interfaz para sus propias funciones.
+
+**Recovery Center:** al iniciar, Gear notifica sesiones pendientes y abre el selector al elegir la identidad original. F2 o `/recovery` permiten volver; revisar, continuar, consultar en solo lectura o archivar sin borrar. El Recovery Context recupera evidencia acotada del turno parcial solo al enviar una nueva instrucción explícita. Ver [sesiones](docs/sessions.md).

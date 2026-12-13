@@ -194,7 +194,7 @@ func (m *chat) restore(ctx context.Context, id string) error {
 		if err != nil {
 			report = "No se pudo inspeccionar el último turno. Revisá el proyecto antes de continuar."
 		}
-		m.transcript.WriteString(safeTerminal(report) + "\nUsá /review únicamente después de verificar los efectos. El turno parcial no se reenvía.\n")
+		m.transcript.WriteString(safeTerminal(report) + "\nF2 o /review: revisá los efectos y confirmá si querés continuar. No se reejecuta el turno parcial.\n")
 		m.status = recoveryLabel(item)
 	}
 	m.updateHistory()
@@ -226,7 +226,7 @@ func (m *chat) pick(msg tea.KeyPressMsg) tea.Cmd {
 }
 
 func (m *chat) pickerView() tea.View {
-	lines := []string{"Your Gear · Sesiones del perfil/modelo actual", "↑/↓ elegir · Enter abrir · Esc nueva conversación"}
+	lines := []string{"Your Gear · Sesiones del perfil/modelo actual", "↑/↓ elegir · Enter abrir · Esc volver al chat"}
 	if m.recoveryOnly {
 		lines[0] = fmt.Sprintf("Recovery Center · %d pendientes", len(m.choices))
 	}

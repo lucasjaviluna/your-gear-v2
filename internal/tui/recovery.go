@@ -12,6 +12,8 @@ import (
 	"github.com/lucasjaviluna/your-gear-v2/internal/session"
 )
 
+const continuationPrompt = "Continuá la tarea pendiente después de verificar el estado actual."
+
 func recoveryLabel(item session.Session) string {
 	switch item.State {
 	case "archived":
@@ -93,7 +95,7 @@ func (m *chat) openRecoveryDetail(ctx context.Context, id string) error {
 		}
 	}
 	out.WriteString("\nRevisá el estado real antes de continuar. Un resultado confirmado no garantiza que el archivo siga igual. No hay rollback ni aprobaciones reutilizables.")
-	m.recoveryView = viewport.New(viewport.WithWidth(max(1, m.width)), viewport.WithHeight(max(1, m.history.Height())))
+	m.recoveryView = viewport.New(viewport.WithWidth(max(1, m.width)), viewport.WithHeight(max(1, m.history.Height()-2)))
 	m.recoveryView.SoftWrap = true
 	m.recoveryView.SetContent(out.String())
 	m.recoveryItem, m.recoveryError = &item, ""
@@ -147,7 +149,11 @@ func (m *chat) recoveryKey(msg tea.KeyPressMsg) tea.Cmd {
 			m.recoveryItem = nil
 			m.picker = false
 			m.status = "Recuperación preparada; confirmá el workspace y enviá una instrucción"
-			m.input.SetValue("Continuá la tarea pendiente después de verificar el estado actual.")
+			m.input.SetValue(continuationPrompt)
+			if m.resumePending {
+				m.input.SetValue("/workspace " + m.saved.Workspace)
+				m.status = "Confirmá la ruta del workspace con Enter; shell sigue desactivado"
+			}
 		}
 	default:
 		var cmd tea.Cmd
@@ -162,7 +168,7 @@ func (m *chat) recoveryKey(msg tea.KeyPressMsg) tea.Cmd {
 
 func (m *chat) recoveryScreen() tea.View {
 	item := m.recoveryItem
-	footer := "C revisé y quiero continuar · L solo lectura · A archivar · Esc dejar pendiente"
+	footer := "C revisé y quiero continuar · L solo lectura · A archivar · Esc volver (sin ejecutar)"
 	if item.State == "archived" {
 		footer = "A desarchivar · L solo lectura · Esc volver"
 	}

@@ -281,8 +281,15 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.retryPrompt = ""
-	if m.sessionCommand(prompt) || m.localCommand(prompt) {
+	if m.sessionCommand(prompt) {
 		m.input.Reset()
+		return nil
+	}
+	if m.localCommand(prompt) {
+		m.input.Reset()
+		if m.saved.State == "recovering" && m.workspace != nil && !m.resumePending && strings.HasPrefix(prompt, "/workspace") {
+			m.input.SetValue(continuationPrompt)
+		}
 		return nil
 	}
 	var record agent.Recorder
@@ -349,6 +356,10 @@ func (m *chat) endTurn(status string) {
 	if m.workspaceTurn && status == "Cancelado" {
 		m.transcript.WriteString("\n[Verificá cambios ya aprobados; cancelar no revierte efectos.]\n")
 	}
+	if m.store != nil && (status == "Cancelado" || strings.HasPrefix(status, "Error del proveedor:")) {
+		m.transcript.WriteString("\n[Recovery Center: F2 para revisar y continuar esta sesión.]\n")
+		m.updateHistory()
+	}
 	m.workspaceTurn = false
 	m.cancelling = false
 	m.status = safeTerminal(status)
@@ -410,7 +421,7 @@ func (m *chat) View() tea.View {
 	title := lipgloss.NewStyle().Bold(true).Render(ansi.Truncate("Your Gear · "+m.identity, m.width, "…"))
 	status := m.status
 	if m.readOnly {
-		status = "SOLO LECTURA · F2 recuperar · /new nueva sesión"
+		status = "SOLO LECTURA · F2 recuperar · /new nueva sesión · " + status
 	}
 	if m.saved.ID != "" {
 		status += " · Sesión " + m.saved.ID[:min(8, len(m.saved.ID))]
