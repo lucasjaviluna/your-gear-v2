@@ -74,19 +74,63 @@ func StartLoopWithOptions(ctx context.Context, source TextStreamer, messages []M
 // StartLoopWithContext prefixes fresh, trusted runtime instructions to every
 // provider request, without committing them to the conversation history.
 func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string) (TurnID, <-chan Event) {
+	return StartRecordedLoop(ctx, source, messages, tools, limits, requireTool, instructions, nil)
+}
+
+// Recorder is the synchronous durability boundary. A failed record stops the
+// loop before any subsequent tool execution. It must not retain live approvals.
+type Recorder func(Event) error
+
+func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event) {
+	id, events, _ := StartManagedLoop(ctx, source, messages, tools, limits, requireTool, instructions, record)
+	return id, events
+}
+
+// StartManagedLoop exposes completion independently of event delivery. The
+// caller may stop consuming UI events and still wait for the last checkpoint.
+func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event, *Completion) {
+	completion := &Completion{done: make(chan struct{})}
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
 	go func() {
+		defer close(completion.done)
 		defer close(out)
 		run, cancel := context.WithTimeout(ctx, limits.Timeout)
 		defer cancel()
 		var sequence uint64
+		terminalRecorded, recordFailed := false, false
+		persist := func(event Event) error {
+			if err := record(event); err != nil {
+				completion.err = ErrCheckpoint
+				return err
+			}
+			return nil
+		}
+		defer func() {
+			if record != nil && !terminalRecorded && !recordFailed {
+				_ = persist(Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled})
+			}
+		}()
 		emit := func(event Event) bool {
 			event.Turn, event.Sequence = id, sequence+1
+			if record != nil {
+				if err := persist(event); err != nil {
+					recordFailed = true
+					select {
+					case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnFailed, Err: ErrCheckpoint}:
+					case <-ctx.Done():
+					}
+					return false
+				}
+				sequence++
+				terminalRecorded = event.Kind == TurnCompleted || event.Kind == TurnFailed || event.Kind == TurnCancelled
+			}
 			select {
 			case out <- event:
-				sequence++
+				if record == nil {
+					sequence++
+				}
 				return true
 			case <-ctx.Done():
 				return false
@@ -94,8 +138,13 @@ func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []M
 		}
 		stop := func(err error) {
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+				event := Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled}
+				if record != nil {
+					recordFailed = persist(event) != nil // failure leaves running state for restart recovery
+					terminalRecorded = !recordFailed
+				}
 				select {
-				case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled}:
+				case out <- event:
 				default:
 				}
 				return
@@ -288,7 +337,23 @@ func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []M
 								stop(run.Err())
 								return
 							case allowed := <-approval.decision:
+								decision := "denied"
+								if allowed {
+									decision = "approved"
+								}
+								if record != nil && !emit(Event{Kind: ToolDecision, Call: &call, Decision: decision}) {
+									return
+								}
 								if allowed && run.Err() == nil {
+									// Commit intent before the external side effect, even
+									// if the UI has already consumed the approval.
+									if record != nil && !emit(Event{Kind: ToolExecuting, Call: &call}) {
+										return
+									}
+									if run.Err() != nil {
+										stop(run.Err())
+										return
+									}
 									output, err = prepared.Run(run)
 								} else {
 									output, err = "Operación rechazada por el usuario; no ejecutada.", errors.New("rechazada")
@@ -314,5 +379,5 @@ func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []M
 		}
 		stop(errors.New("límite de rondas alcanzado"))
 	}()
-	return id, out
+	return id, out, completion
 }

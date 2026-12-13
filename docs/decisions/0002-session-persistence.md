@@ -26,3 +26,7 @@ El contexto de plataforma de H2 se genera por turno desde el host actual y se an
 ## Verificación
 
 H3 debe demostrar persistencia y reanudación con YTK ausente, reinicio de proceso, fallos de almacenamiento, aislamiento de sesiones y manejo seguro de efectos inciertos. H8 debe demostrar activación/desactivación/reactivación y fallos aislados sin pérdida del historial operacional. La decisión no implica que H3 o H8 estén implementados todavía.
+
+## Implementación H3
+
+Se propone `modernc.org/sqlite` v1.58.0 para Go 1.26.x, pendiente de CI. Se adopta lock de proceso por almacén como estrategia simple para impedir recuperación concurrente sobre un turno vivo. Historial de turnos completos separado del journal de eventos; los parciales se inspeccionan y no se reenvían automáticamente. Ver [sesiones](../sessions.md).

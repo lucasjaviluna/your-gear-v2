@@ -18,6 +18,8 @@ const (
 	ModelDelta    EventKind = "model.delta"
 	ToolRequested EventKind = "tool.requested"
 	ToolApproval  EventKind = "tool.approval"
+	ToolDecision  EventKind = "tool.decision"
+	ToolExecuting EventKind = "tool.executing"
 	ToolCompleted EventKind = "tool.completed"
 	UsageUpdated  EventKind = "usage.updated"
 	TurnCompleted EventKind = "turn.completed"
@@ -40,6 +42,7 @@ type Event struct {
 	Err      error
 	History  []Message
 	Approval *Approval
+	Decision string
 }
 
 // TextEvent carries text, reported usage and complete calls from a model.

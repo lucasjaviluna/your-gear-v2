@@ -100,3 +100,11 @@ Cuatro rondas, cuatro llamadas, cinco minutos, 256 KiB de texto y 100.000 tokens
 ## H3 / H8: dos dominios de persistencia
 
 YG2 posee `SessionStore` y su SQLite operacional; YTK posee su SQLite/FTS5 de memorias seleccionadas. No hay tablas compartidas, acceso SQL cruzado ni dependencia obligatoria. H3 incorpora almacenamiento, historial y recuperación sin instalar YTK; H8 incorpora el conector opcional y referencias de sesión de memoria, sin trasladar transcripts a YTK. Ver [ADR 0002](decisions/0002-session-persistence.md).
+
+## H3: implementación operacional
+
+`internal/session` implementa `SessionStore` con SQLite (WAL, synchronous FULL, migración v1 y lock de proceso). Cada turno se registra antes de invocar al proveedor; el runtime usa `Recorder` sin depender de SQLite. Las decisiones de aprobación y la intención de ejecutar se confirman antes del efecto externo. Solo un `turn.completed` confirmado reemplaza historial; fallos o interrupciones conservan la evidencia del turno y exigen revisión. La TUI restaura el último historial completo y no reejecuta herramientas ni recupera autorizaciones. Ver [sesiones](sessions.md).
+
+El cierre del runtime usa `agent.Completion` como señal independiente de la entrega de eventos. La composición TUI cancela y espera hasta 10 s antes de cerrar SQLite y su lock, incluso si la UI ya terminó. El contexto de persistencia final no hereda la cancelación del turno; el fallo se informa y la recuperación posterior conserva checkpoints confirmados.
+
+Recovery Center consume `PendingCount`, `List`, `Recovery` y `Archive` del SessionStore. `RecoveryContext` reconstruye la cadena incompleta acotada del journal; `recovering` conserva la revisión entre arranques. Datos históricos se adjuntan como JSON al mensaje de usuario únicamente al continuar; la política developer es estática. El historial parcial no se transforma en llamadas ejecutables. Archivo reversible conserva evidencia.

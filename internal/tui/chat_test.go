@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
+	"github.com/lucasjaviluna/your-gear-v2/internal/session"
 )
 
 type failedStreamer struct{}
@@ -226,5 +227,59 @@ func TestWorkspaceContextDoesNotPersist(t *testing.T) {
 	}
 	if m.status != "Completado" || len(m.messages) != 2 || m.messages[0].Text != "hola" {
 		t.Fatalf("runtime context changed history: %+v", m.messages)
+	}
+}
+
+func TestSavedWorkspaceSessionRestoresWithoutEffects(t *testing.T) {
+	dbDir, project := t.TempDir(), t.TempDir()
+	store, err := session.Open(t.Context(), dbDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newChat(t.Context(), provider.Fake{})
+	m.store = store
+	m.startTurn("/workspace " + project)
+	m.startTurn("/shell on")
+	next := m.startTurn(`tool: write_file {"path":"once.txt","content":"hello"}`)
+	for i := 0; next != nil && i < 30; i++ {
+		_, next = m.Update(next())
+		if m.approval != nil {
+			m.Update(tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl})
+		}
+	}
+	if m.status != "Completado" || m.saved.ID == "" {
+		t.Fatalf("turn: %s", m.status)
+	}
+	id := m.saved.ID
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(project, "once.txt")); err != nil {
+		t.Fatal(err)
+	}
+	store, err = session.Open(t.Context(), dbDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	restored := newChat(t.Context(), provider.Fake{})
+	restored.store = store
+	restored.startTurn("/sessions")
+	if !restored.picker || len(restored.choices) != 1 {
+		t.Fatal("saved session not listed")
+	}
+	restored.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if restored.saved.ID != id || restored.workspace != nil || restored.shellEnabled || !restored.resumePending || len(restored.messages) != 4 {
+		t.Fatalf("invalid restore: %+v", restored.saved)
+	}
+	if next := restored.startTurn("continue"); next != nil {
+		t.Fatal("resumed without workspace confirmation")
+	}
+	restored.startTurn("/workspace " + project)
+	if restored.workspace == nil || restored.shellEnabled || len(restored.messages) != 4 {
+		t.Fatal("workspace confirmation lost history or restored shell")
+	}
+	if _, err := os.Stat(filepath.Join(project, "once.txt")); !os.IsNotExist(err) {
+		t.Fatal("restore replayed an effect")
 	}
 }

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/lucasjaviluna/your-gear-v2/internal/auth"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
+	"github.com/lucasjaviluna/your-gear-v2/internal/session"
 )
 
 type HomeActions struct {
@@ -27,11 +29,19 @@ type HomeActions struct {
 func RunHome(ctx context.Context, actions HomeActions, input io.Reader, output io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	m := &home{ctx: ctx, actions: actions, width: 80, height: 24}
-	program := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output))
+	store, err := session.OpenUser(ctx)
+	if err != nil {
+		return fmt.Errorf("no se pudo abrir la persistencia local: %w", err)
+	}
+	m := &home{ctx: ctx, actions: actions, width: 80, height: 24, store: store}
+	program := tea.NewProgram(m, tea.WithContext(ctx), tea.WithoutSignalHandler(), tea.WithInput(input), tea.WithOutput(output))
 	m.send = program.Send
-	_, err := program.Run()
-	return err
+	_, err = program.Run()
+	cancel()
+	if m.cancel != nil {
+		m.cancel()
+	}
+	return closeAfterRun(m.chat, store, err)
 }
 
 type homePage uint8
@@ -78,9 +88,15 @@ type home struct {
 	op            uint64
 	cancel        context.CancelFunc
 	chat          *chat
+	store         *session.Store
+	pendingCount  int
+	recoveryIssue bool
 }
 
-func (m *home) Init() tea.Cmd { return m.refresh() }
+func (m *home) Init() tea.Cmd {
+	m.refreshPending()
+	return m.refresh()
+}
 
 func (m *home) work(status string, task func(context.Context, uint64) homeResult) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
@@ -110,12 +126,13 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if m.chat != nil {
 		if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == "ctrl+b" {
-			if m.chat.workspaceTurn && m.chat.cancel != nil {
+			if (m.chat.workspaceTurn || m.chat.store != nil) && m.chat.cancel != nil {
 				m.chat.requestCancel()
 				return m, nil
 			}
 			m.chat.endTurn("Cancelado")
 			m.chat = nil
+			m.refreshPending()
 			m.status = ""
 			return m, nil
 		}
@@ -199,6 +216,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.choose()
 			case "r":
 				if m.page == profileList {
+					m.refreshPending()
 					return m, m.refresh()
 				}
 			}
@@ -215,6 +233,9 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *home) openChat(source provider.Streamer, identity string, usage bool) tea.Cmd {
 	m.chat = newChat(m.ctx, source)
+	if m.store != nil {
+		m.chat.store = m.store
+	}
 	m.chat.identity, m.chat.reportUsage = identity, usage
 	m.chat.backToHome = true
 	m.chat.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
@@ -362,6 +383,11 @@ func (m *home) View() tea.View {
 		return m.chat.View()
 	}
 	lines := []string{"Your Gear · Perfiles"}
+	if m.pendingCount > 0 {
+		lines = append(lines, fmt.Sprintf("! Recovery Center: %d sesiones pendientes", m.pendingCount), "Elegí el perfil/modelo original para recuperar o iniciá otro chat.")
+	} else if m.recoveryIssue {
+		lines = append(lines, "! No se pudo consultar las sesiones pendientes")
+	}
 	var cursor *tea.Cursor
 	if m.page == profileMenu || m.page == modelList || m.page >= apiSecret {
 		lines = append(lines, m.profile.ID+" · "+m.profile.Mode+" "+m.profile.Model)
@@ -423,4 +449,14 @@ func safeLine(value string) string {
 		}
 		return r
 	}, value)
+}
+
+func (m *home) refreshPending() {
+	if m.store == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(m.ctx, 3*time.Second)
+	defer cancel()
+	count, err := m.store.PendingCount(ctx)
+	m.pendingCount, m.recoveryIssue = count, err != nil
 }
