@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 	"unicode"
 
 	"charm.land/bubbles/v2/key"
@@ -54,6 +55,7 @@ type chat struct {
 	retryPrompt    string
 	autoCompactOff bool
 	compactNext    bool
+	contextSummary session.Entry
 	history        viewport.Model
 	transcript     strings.Builder
 	status         string
@@ -291,7 +293,19 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 		m.compactNext = true
 		m.status = "Compactación manual preparada para la próxima solicitud"
 	case "/compact auto on", "/compact auto off":
-		m.autoCompactOff = prompt == "/compact auto off"
+		enabled := prompt == "/compact auto on"
+		if settings, ok := m.store.(interface {
+			SetAutoCompact(context.Context, string, bool) error
+		}); ok {
+			ctx, cancel := context.WithTimeout(m.ctx, 3*time.Second)
+			err := settings.SetAutoCompact(ctx, m.scope(), enabled)
+			cancel()
+			if err != nil {
+				m.status = "No se pudo guardar la preferencia de compactación"
+				return nil
+			}
+		}
+		m.autoCompactOff = !enabled
 		m.status = "Compactación automática: " + strings.TrimPrefix(prompt, "/compact auto ")
 	}
 	if prompt == "/compact" || prompt == "/compact auto on" || prompt == "/compact auto off" {
@@ -353,6 +367,8 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	limits := agent.DefaultLimits()
 	limits.AutoCompact = !m.autoCompactOff
 	limits.ForceCompact = m.compactNext
+	limits.SummaryText = m.contextSummary.Text
+	limits.SummaryCovered = m.contextSummary.Covered
 	m.compactNext = false
 	required := prompt == "/test-tool" && m.recoveryData == ""
 	m.workspaceTurn = m.workspace != nil && !required

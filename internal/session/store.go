@@ -153,7 +153,7 @@ func (s *Store) initialize(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 1 {
+	if version > 2 {
 		return errors.New("esquema de sesiones más nuevo que esta versión de Gear")
 	}
 	if version == 0 {
@@ -179,6 +179,14 @@ func (s *Store) initialize(ctx context.Context) error {
 			if _, err := tx.ExecContext(ctx, stmt); err != nil {
 				return err
 			}
+		}
+	}
+	if version < 2 {
+		if _, err := tx.ExecContext(ctx, "CREATE TABLE context_settings (scope TEXT PRIMARY KEY, auto_compact INTEGER NOT NULL CHECK(auto_compact IN (0,1)))"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=2"); err != nil {
+			return err
 		}
 	}
 	// The OS lock establishes that no other Gear process owns these turns.

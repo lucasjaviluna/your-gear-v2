@@ -28,14 +28,16 @@ type ToolStreamer interface {
 }
 
 type Limits struct {
-	Rounds       int
-	Calls        int
-	Timeout      time.Duration
-	ReportTokens int64
-	TextBytes    int
-	ContextBytes int
-	AutoCompact  bool
-	ForceCompact bool
+	Rounds         int
+	Calls          int
+	Timeout        time.Duration
+	ReportTokens   int64
+	TextBytes      int
+	ContextBytes   int
+	AutoCompact    bool
+	ForceCompact   bool
+	SummaryText    string
+	SummaryCovered int
 }
 
 func DefaultLimits() Limits {
@@ -194,6 +196,11 @@ func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Messa
 		callsUsed, bytesUsed := 0, 0
 		var covered int
 		var summary string
+		if limits.SummaryCovered > 0 && limits.SummaryCovered < len(history) &&
+			history[limits.SummaryCovered].Role == User && limits.SummaryText != "" {
+			covered, summary = limits.SummaryCovered, limits.SummaryText
+		}
+		compacted := false
 		for round := 0; round < limits.Rounds; round++ {
 			if err := run.Err(); err != nil {
 				stop(err)
@@ -207,9 +214,11 @@ func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Messa
 				request = append([]Message{{Role: Developer, Text: instructions}}, request...)
 			}
 			needsCompaction := limits.AutoCompact && checkContextBytes(request, specs, limits.ContextBytes*3/4) != nil
-			if covered == 0 && (needsCompaction || limits.ForceCompact) {
-				covered, summary = summarizeHistory(history[:confirmed])
-				if covered != 0 {
+			if !compacted && (needsCompaction || limits.ForceCompact) {
+				compacted = true
+				nextCovered, nextSummary := summarizeHistory(history[:confirmed])
+				if nextCovered > covered {
+					covered, summary = nextCovered, nextSummary
 					request = projectHistory(history, covered, summary)
 					if instructions != "" {
 						request = append([]Message{{Role: Developer, Text: instructions}}, request...)

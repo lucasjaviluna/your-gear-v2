@@ -4,7 +4,7 @@ Actualizado: 2026-12-13. H0.A–C, el spike de H0.D y H0.5.A–C están implemen
 
 ## Hitos e incrementos
 
-H4 en desarrollo. La primera implementación lee el `AGENTS.md` raíz del workspace y limita el contexto por bytes de la representación interna. Cerca del límite prepara un extracto de turnos confirmados, registra su cobertura en el journal SQLite y conserva el historial completo. `/compact` solicita un extracto en el siguiente envío y `/compact auto on|off` controla el comportamiento en el chat actual. La TUI muestra tokens de caché cuando el proveedor los reporta. Quedan pendientes el presupuesto por identidad de modelo, las instrucciones de subdirectorios, la reutilización del extracto al reabrir y la evaluación de caché con cuentas reales.
+H4 en desarrollo. La primera implementación lee el `AGENTS.md` raíz del workspace y limita el contexto por bytes de la representación interna. Cerca del límite prepara un extracto de turnos confirmados, registra su cobertura en el journal SQLite y conserva el historial completo. Al reabrir, reutiliza el último extracto de un turno completado. `/compact` solicita un extracto en el siguiente envío y `/compact auto on|off` guarda la preferencia en SQLite para la identidad seleccionada. La TUI muestra tokens de caché cuando el proveedor los reporta. Quedan pendientes el presupuesto por modelo, las instrucciones de subdirectorios y la evaluación de caché con cuentas reales.
 
 | Hito | Incrementos / entregables | Criterios de aceptación / evidencia |
 |---|---|---|
