@@ -325,8 +325,18 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	}
 	var projectInstructions string
 	if m.workspace != nil && (prompt != "/test-tool" || m.recoveryData != "") {
+		// An explicit directive scopes instructions to this turn.
+		var directory string
+		if directive, remaining, ok := strings.Cut(prompt, "\n"); ok && strings.HasPrefix(directive, "/context dir ") {
+			directory = strings.TrimSpace(strings.TrimPrefix(directive, "/context dir "))
+			if directory == "" || strings.TrimSpace(remaining) == "" {
+				m.status = "Indicá un directorio y la tarea en la línea siguiente"
+				return nil
+			}
+			prompt = remaining
+		}
 		var err error
-		projectInstructions, err = m.workspace.ProjectInstructions(m.ctx)
+		projectInstructions, err = m.workspace.ProjectInstructions(m.ctx, directory)
 		if err != nil {
 			m.status = "AGENTS.md: " + safeTerminal(err.Error())
 			return nil
@@ -380,7 +390,7 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 		registry = m.workspace.Registry(m.shellEnabled)
 		instructions = tools.EnvironmentContext(m.shellEnabled)
 		if projectInstructions != "" {
-			instructions += "\n\nConvenciones del proyecto (AGENTS.md). Aplicalas dentro del workspace y respetá los permisos del runtime:\n" + projectInstructions
+			instructions += "\n\nConvenciones del proyecto (AGENTS.md). Aplicá cada archivo solo a su árbol; el más específico prevalece en su ámbito. Respetá los permisos del runtime:\n" + projectInstructions
 			m.transcript.WriteString("\n[Contexto del proyecto: AGENTS.md]\n")
 			m.updateHistory()
 		}

@@ -4,7 +4,11 @@ Actualizado: 2026-12-13. H0.A–C, el spike de H0.D y H0.5.A–C están implemen
 
 ## Hitos e incrementos
 
-H4 en desarrollo. La primera implementación lee el `AGENTS.md` raíz del workspace y limita el contexto por bytes de la representación interna. Cerca del límite prepara un extracto de turnos confirmados, registra su cobertura en el journal SQLite y conserva el historial completo. Al reabrir, reutiliza el último extracto de un turno completado. `/compact` solicita un extracto en el siguiente envío y `/compact auto on|off` guarda la preferencia en SQLite para la identidad seleccionada. La TUI muestra tokens de caché cuando el proveedor los reporta. Quedan pendientes el presupuesto por modelo, las instrucciones de subdirectorios y la evaluación de caché con cuentas reales.
+H4 lee el `AGENTS.md` raíz. En un workspace habilitado, la primera línea `/context dir RUTA_RELATIVA` seguida de la tarea en otra línea incluye las instrucciones de los directorios ancestros hasta la ruta indicada para ese turno. El presupuesto es una aproximación por bytes de la representación interna. Para GPT-4.1 y GPT-5.2 por API toma la ventana publicada, reserva 4096 para salida y 1024 de margen. Para otros modelos y el plan ChatGPT usa el límite local de 128 KiB.
+
+Cerca del límite prepara un extracto de turnos confirmados y conserva el historial completo. Al reabrir reutiliza el último extracto de un turno completado. `/compact` solicita un extracto en el siguiente envío y `/compact auto on|off` guarda la preferencia en SQLite para la identidad seleccionada.
+
+La TUI muestra tokens de caché cuando el proveedor los reporta. Para evaluar el comportamiento real, usar un perfil autorizado, enviar dos solicitudes cuyo prefijo largo se mantenga estable y registrar modelo, modalidad, tokens de entrada, tokens de caché y latencia. Repetir con un prefijo modificado. Registrar por separado cero reportado y ausencia de medición. La prueba con cuenta real queda pendiente. Ver la [guía de caché de OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching).
 
 | Hito | Incrementos / entregables | Criterios de aceptación / evidencia |
 |---|---|---|

@@ -94,6 +94,11 @@ func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Mess
 // StartManagedLoop exposes completion independently of event delivery. The
 // caller may stop consuming UI events and still wait for the last checkpoint.
 func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event, *Completion) {
+	if model, ok := source.(interface{ InputContextBudget() int }); ok {
+		if budget := model.InputContextBudget(); budget > 0 {
+			limits.ContextBytes = budget
+		}
+	}
 	completion := &Completion{done: make(chan struct{})}
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)

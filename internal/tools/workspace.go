@@ -153,7 +153,7 @@ func (w *Workspace) Read(ctx context.Context, name string) (string, error) {
 }
 
 // ProjectInstructions reads the root project instructions, if present.
-func (w *Workspace) ProjectInstructions(ctx context.Context) (string, error) {
+func (w *Workspace) ProjectInstructions(ctx context.Context, directories ...string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -162,7 +162,39 @@ func (w *Workspace) ProjectInstructions(ctx context.Context) (string, error) {
 		return "", err
 	}
 	defer root.Close()
-	info, err := inspect(root, "AGENTS.md", true)
+	paths := []string{"AGENTS.md"}
+	if len(directories) > 0 && directories[0] != "" && directories[0] != "." {
+		dir := directories[0]
+		info, err := inspect(root, dir, false)
+		if err != nil || !info.IsDir() {
+			return "", errors.New("directorio de contexto inválido")
+		}
+		parts := strings.Split(dir, "/")
+		if len(parts) > 16 {
+			return "", errors.New("demasiados niveles de instrucciones")
+		}
+		for i := range parts {
+			paths = append(paths, strings.Join(parts[:i+1], "/")+"/AGENTS.md")
+		}
+	}
+	var combined strings.Builder
+	for _, path := range paths {
+		body, err := readInstructions(root, path)
+		if err != nil {
+			return "", err
+		}
+		if body != "" {
+			combined.WriteString("\nÁmbito: " + path + "\n" + body + "\n")
+		}
+		if combined.Len() > 32<<10 {
+			return "", errors.New("las instrucciones del proyecto superan 32 KiB")
+		}
+	}
+	return combined.String(), nil
+}
+
+func readInstructions(root *os.Root, path string) (string, error) {
+	info, err := inspect(root, path, true)
 	if err != nil {
 		return "", err
 	}
@@ -173,7 +205,7 @@ func (w *Workspace) ProjectInstructions(ctx context.Context) (string, error) {
 	if !info.Mode().IsRegular() || info.Size() > maxInstructions {
 		return "", errors.New("AGENTS.md debe ser un archivo regular de hasta 16 KiB")
 	}
-	text, err := readText(root, "AGENTS.md")
+	text, err := readText(root, path)
 	if len(text) > maxInstructions {
 		return "", errors.New("AGENTS.md supera 16 KiB")
 	}
