@@ -30,34 +30,34 @@ func Run(ctx context.Context, source provider.Streamer, identity string, reportU
 }
 
 type chat struct {
-	ctx          context.Context
-	source       provider.Streamer
-	identity     string
-	reportUsage  bool
-	width        int
-	help         bool
-	backToHome   bool
-	usage        *agent.Usage
-	messages     []agent.Message
-	pending      string
-	reply        strings.Builder
-	input        textarea.Model
-	inputHistory []string
-	historyIndex int
-	historyDraft string
-	retryPrompt  string
-	history      viewport.Model
-	transcript   strings.Builder
-	status       string
-	turn         agent.TurnID
-	cancel       context.CancelFunc
-	events       <-chan agent.Event
-	workspace    *tools.Workspace
-	shellEnabled bool
+	ctx           context.Context
+	source        provider.Streamer
+	identity      string
+	reportUsage   bool
+	width         int
+	help          bool
+	backToHome    bool
+	usage         *agent.Usage
+	messages      []agent.Message
+	pending       string
+	reply         strings.Builder
+	input         textarea.Model
+	inputHistory  []string
+	historyIndex  int
+	historyDraft  string
+	retryPrompt   string
+	history       viewport.Model
+	transcript    strings.Builder
+	status        string
+	turn          agent.TurnID
+	cancel        context.CancelFunc
+	events        <-chan agent.Event
+	workspace     *tools.Workspace
+	shellEnabled  bool
 	workspaceTurn bool
-	cancelling   bool
-	approval     *agent.Approval
-	activeTool   string
+	cancelling    bool
+	approval      *agent.Approval
+	activeTool    string
 }
 
 func newChat(ctx context.Context, source provider.Streamer) *chat {
@@ -285,12 +285,11 @@ func (m *chat) endTurn(status string) {
 	m.approval = nil
 	m.activeTool = ""
 	if m.workspaceTurn && status == "Cancelado" {
-		status = "Cancelado"
 		m.transcript.WriteString("\n[Verificá cambios ya aprobados; cancelar no revierte efectos.]\n")
 	}
 	m.workspaceTurn = false
 	m.cancelling = false
-	m.status = status
+	m.status = safeTerminal(status)
 	m.pending = ""
 	m.reply.Reset()
 	if status == "Cancelado" {

@@ -12,8 +12,31 @@ import (
 type arguments map[string]string
 
 func parse(raw json.RawMessage, keys []string) (arguments, error) {
-	var values arguments
-	if err := json.Unmarshal(raw, &values); err != nil || len(values) != len(keys) {
+	if !json.Valid(raw) {
+		return nil, errors.New("argumentos inválidos")
+	}
+	decoder := json.NewDecoder(strings.NewReader(string(raw)))
+	token, err := decoder.Token()
+	if err != nil || token != json.Delim('{') {
+		return nil, errors.New("argumentos inválidos")
+	}
+	values := make(arguments)
+	for decoder.More() {
+		keyToken, err := decoder.Token()
+		key, ok := keyToken.(string)
+		if err != nil || !ok {
+			return nil, errors.New("argumento inválido")
+		}
+		if _, exists := values[key]; exists {
+			return nil, errors.New("argumento duplicado")
+		}
+		var value *string
+		if err := decoder.Decode(&value); err != nil || value == nil {
+			return nil, errors.New("argumento debe ser texto")
+		}
+		values[key] = *value
+	}
+	if len(values) != len(keys) {
 		return nil, errors.New("argumentos inválidos")
 	}
 	for _, key := range keys {

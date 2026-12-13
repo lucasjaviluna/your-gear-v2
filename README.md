@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0.A–C, el spike de H0.D, la TUI de H0.5 y el motor H1 están implementados. La aceptación formal sigue pendiente de CI y pruebas manuales.
+**Estado:** H0.A–C, H0.5, H1 y H2 tienen implementación; las pruebas manuales y la aceptación formal siguen pendientes. El spike H0.D no sustituye el gate de autenticación.
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
@@ -55,7 +55,7 @@ Si preferís abrir el navegador vos, agregá `--no-browser` al login. Si falta e
 
 ## Probar la llamada a una herramienta
 
-Desde la TUI, enviá `/test-tool`. El motor habilita solo `gear_test`, muestra la solicitud y su resultado correlacionado y vuelve a consultar al modelo. El simulador no usa red; los perfiles reales consumen la modalidad seleccionada. Las conversaciones normales no ofrecen herramientas. Archivos y shell pertenecen a H2.
+Desde la TUI, enviá `/test-tool`. El motor habilita solo `gear_test`, muestra la solicitud y su resultado correlacionado y vuelve a consultar al modelo. El simulador no usa red; los perfiles reales consumen la modalidad seleccionada. Las conversaciones normales no ofrecen herramientas hasta habilitar un workspace.
 
 Cada turno tiene un máximo de cuatro solicitudes de modelo, cuatro llamadas, cinco minutos, 256 KiB de texto y 100.000 tokens reportados. El último límite se comprueba después de recibir el uso, no es un tope de facturación. Esc cancela el turno; los fallos no se reintentan automáticamente.
 
@@ -63,6 +63,19 @@ Cada turno tiene un máximo de cuatro solicitudes de modelo, cuatro llamadas, ci
 Con un perfil configurado, ejecutá `gear test-tool --profile trabajo` para API key, o `gear test-tool --profile personal --model MODELO` para ChatGPT. La prueba hace dos solicitudes con streaming y usa consumo de la modalidad seleccionada. Solicita una única función inocua que devuelve `GEAR_TEST_OK`, envía ese resultado asociado a la llamada y muestra la respuesta final. El mensaje «Prueba de herramienta completada» confirma que ambas respuestas terminaron; verificá también el resultado mostrado. Para API key se admite `--ephemeral`. Esta prueba aislada sigue disponible para diagnosticar el transporte independientemente del motor.
 
 La aceptación real de ambas modalidades todavía está pendiente; seguí el [gate de autenticación](docs/providers-auth.md#gate-de-aceptación-h0) y registrá los resultados sin secretos.
+
+## Trabajar sobre un proyecto (H2)
+
+Ejecutá `gear` desde tu proyecto y elegí un perfil real o el simulador. Dentro del chat:
+
+- `/workspace`: habilita el directorio actual; `/workspace RUTA` permite elegir otro. El modelo podrá leer, listar y buscar texto en esa carpeta.
+- Pedí una modificación. Gear muestra el diff y exige Ctrl+Y para aprobar o Ctrl+N para rechazar. Re Pág / Av Pág permiten recorrerlo; Esc cancela.
+- `/shell on`: habilita comandos locales con aprobación individual. **No es un sandbox del sistema operativo.** Un comando aprobado puede acceder fuera del proyecto y a la red. `/shell off` lo deshabilita.
+- `/workspace off`: desactiva herramientas y descarta el contexto anterior enviado al modelo; el transcript local permanece visible.
+
+El simulador admite `tool: NOMBRE JSON`, por ejemplo `tool: read_file {"path":"README.md"}`. Los perfiles reales utilizan lenguaje natural. No se reintentan automáticamente turnos con herramientas de workspace; cancelar no revierte cambios aprobados.
+
+Consultá [herramientas y seguridad](docs/tools-security.md) para límites, alcance y aceptación manual.
 
 ## Dirección
 
@@ -81,6 +94,7 @@ La aceptación real de ambas modalidades todavía está pendiente; seguí el [ga
 | [Autenticación y proveedores](docs/providers-auth.md) | Modalidades, seguridad y validaciones |
 | [Experiencia de usuario](docs/ux.md) | Onboarding, TUI, errores y accesibilidad |
 | [Roadmap](docs/roadmap.md) | Hitos 0, 0.5 y 1–14, entregables, criterios y dependencias |
+| [Herramientas y seguridad](docs/tools-security.md) | Workspace, permisos, límites y pruebas H2 |
 | [Calidad y evaluación](docs/quality.md) | Pruebas, seguridad, métricas y releases |
 | [Decisiones](docs/decisions/0001-foundations.md) | Fundamentos aceptados y propuestas abiertas |
 

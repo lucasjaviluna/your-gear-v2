@@ -88,3 +88,7 @@ Crear paquetes de forma incremental, no scaffolding vacío. Evitar dependencias 
 ## H1: límites
 
 Cuatro rondas, cuatro llamadas, cinco minutos, 256 KiB de texto y 100.000 tokens reportados por turno. El límite de tokens se evalúa con uso real después de cada solicitud y no garantiza un tope de facturación; el uso incompleto no se presenta como total conocido. El único ejecutor de H1 es `gear_test`, sin efectos externos y habilitado con `/test-tool`. H2 introduce permisos y herramientas reales. Los modelos que requieren elementos de razonamiento opacos entre llamadas necesitan validación adicional del transporte.
+
+## H2: herramientas y política de permisos
+
+`internal/tools` implementa un registry por workspace explícito. `internal/agent` consume sus contratos sin conocer filesystem ni terminal. Las operaciones de lectura son automáticas dentro de la raíz habilitada; las de mutación y shell pasan por `PreparedTool`, `tool.approval` y una decisión de usuario de un solo uso, ligada al preview. La TUI no puede aprobar desde texto del modelo. El transportador recibe únicamente esquemas y resultados correlacionados. `os.Root` restringe los accesos directos de archivos; shell no es aislamiento del SO. Ver [alcance y límites](tools-security.md).

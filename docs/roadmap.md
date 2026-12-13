@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están implementados en código; CI y aceptación pendientes, junto con H0.D, H0.5 y H2–H14.
+Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están mergeados. H2.A–C tienen implementación propuesta; CI y aceptación pendientes, junto con las validaciones manuales de H0.D, H0.5, H1 y H3–H14.
 
 ## Hitos e incrementos
 
@@ -67,3 +67,7 @@ Las pruebas con un servidor OAuth/HTTPS local y un JWKS de prueba verifican regi
 ## Evidencia H1
 
 Se agregan pruebas de múltiples rondas, correlación, rechazo de llamadas inesperadas, límites, timeout, conversación TUI y fixtures HTTPS en ambas modalidades. CI pendiente. Aceptación manual: abrir Gear, enviar un mensaje normal, ejecutar `/test-tool`, verificar solicitud, resultado y respuesta final, enviar otro mensaje, cancelar un turno y comprobar que el siguiente funciona. Repetir con simulador, API key y ChatGPT sin cambiar modalidad. Registrar modelo, modalidad, uso y errores sin secretos. H2 añade herramientas reales.
+
+## Evidencia H2
+
+H2.A: lectura/listado/búsqueda acotados a workspace explícito. H2.B: creación y edición de archivos con diff, decisión individual y verificación de cambios concurrentes. H2.C: ejecución de comandos opt-in, aprobación, límites de salida y timeout, controles de ruta y cancelación. Tests de autorización, rutas, symlinks, snapshots, argumentos, entorno, salida, timeout y TUI incorporados. CI y recorrido manual pendientes. Ver [herramientas y seguridad](tools-security.md), incluyendo limitaciones de aislamiento de shell, Windows y concurrencia externa. H3 (sesiones) es el próximo hito de desarrollo tras revisión de H2.

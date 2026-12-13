@@ -56,16 +56,16 @@ func (f Fake) StreamTools(ctx context.Context, messages []Message, tools []agent
 	name, raw, scripted := "", "", false
 	if last.Role == agent.User {
 		if command, ok := strings.CutPrefix(last.Text, "tool: "); ok {
-			name, raw, scripted = strings.Cut(command, " ")
+			var found bool
+			name, raw, found = strings.Cut(command, " ")
 			for _, tool := range tools {
-				if tool.Name == name && scripted {
-					goto selected
+				if tool.Name == name && found {
+					scripted = true
+					break
 				}
 			}
-			scripted = false
 		}
 	}
-selected:
 	if !required && !scripted && last.Result == nil {
 		return f.Stream(ctx, messages)
 	}

@@ -23,7 +23,7 @@ func newApproval(preview string) *Approval {
 }
 
 func (a *Approval) Resolve(allow bool) bool {
-	if a == nil || !a.resolved.CompareAndSwap(false, true) {
+	if a == nil || a.decision == nil || !a.resolved.CompareAndSwap(false, true) {
 		return false
 	}
 	a.decision <- allow
