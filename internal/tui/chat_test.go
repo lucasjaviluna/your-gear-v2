@@ -30,6 +30,7 @@ func TestChatStreamsAndCompletes(t *testing.T) {
 		t.Fatalf("Enter did not start a turn: %q", m.status)
 	}
 
+	_, cmd = m.Update(cmd()) // turn.started
 	_, cmd = m.Update(cmd())
 	if cmd == nil || !strings.Contains(m.View().Content, "Recibí tu mensaje:") || m.cancel == nil {
 		t.Fatalf("first delta not shown during streaming: %q", m.View().Content)
@@ -72,6 +73,23 @@ func TestChatDiscardsStaleEventAfterCancel(t *testing.T) {
 	}
 }
 
+func TestNewChatDiscardsPreviousChatsEvents(t *testing.T) {
+	previous := newChat(t.Context(), provider.Fake{})
+	next := previous.startTurn("primer chat")
+	started := next()
+	_, next = previous.Update(started)
+	stale := next()
+	previous.endTurn("Cancelado")
+
+	current := newChat(t.Context(), provider.Fake{})
+	current.startTurn("segundo chat")
+	defer current.endTurn("Cancelado")
+	before := current.transcript.String()
+	if _, cmd := current.Update(stale); cmd != nil || before != current.transcript.String() {
+		t.Fatal("the previous chat injected text into the new chat")
+	}
+}
+
 func TestChatMultilineAndInputHistory(t *testing.T) {
 	m := newChat(t.Context(), provider.Fake{})
 	m.Init()
@@ -102,6 +120,7 @@ func TestChatRetryRequiresExplicitAction(t *testing.T) {
 	m := newChat(t.Context(), failedStreamer{})
 	m.input.SetValue("hola")
 	_, next := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	_, next = m.Update(next()) // turn.started
 	m.Update(next())
 	if m.cancel != nil || m.retryPrompt != "hola" || len(m.messages) != 0 {
 		t.Fatal("failed turn was committed or cannot be retried")
