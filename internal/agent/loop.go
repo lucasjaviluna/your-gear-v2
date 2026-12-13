@@ -15,7 +15,7 @@ type ToolSpec struct {
 	Parameters  map[string]any
 }
 
-type Tool struct {
+type RegisteredTool struct {
 	Spec     ToolSpec
 	Validate func(json.RawMessage) error
 	Execute  func(context.Context, json.RawMessage) (string, error)
@@ -39,8 +39,8 @@ func DefaultLimits() Limits {
 }
 
 // DiagnosticTools has no external side effects and must be enabled explicitly.
-func DiagnosticTools() []Tool {
-	return []Tool{{
+func DiagnosticTools() []RegisteredTool {
+	return []RegisteredTool{{
 		Spec: ToolSpec{
 			Name:        "gear_test",
 			Description: "Devuelve un resultado fijo de diagnóstico.",
@@ -61,7 +61,7 @@ func DiagnosticTools() []Tool {
 
 // StartLoop publishes history only on success and never retries automatically.
 // Providers and executors must cooperate with context cancellation.
-func StartLoop(ctx context.Context, source TextStreamer, messages []Message, tools []Tool, limits Limits) (TurnID, <-chan Event) {
+func StartLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits) (TurnID, <-chan Event) {
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
@@ -101,7 +101,7 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 			stop(err)
 			return
 		}
-		registry := make(map[string]Tool, len(tools))
+		registry := make(map[string]RegisteredTool, len(tools))
 		specs := make([]ToolSpec, 0, len(tools))
 		for _, tool := range tools {
 			if _, duplicate := registry[tool.Spec.Name]; duplicate || tool.Spec.Name == "" || tool.Validate == nil || tool.Execute == nil {

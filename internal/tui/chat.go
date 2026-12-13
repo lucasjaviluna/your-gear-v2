@@ -207,7 +207,7 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.cancel = cancel
 	messages := append([]agent.Message(nil), m.messages...)
 	messages = append(messages, agent.Message{Role: agent.User, Text: prompt})
-	var tools []agent.Tool
+	var tools []agent.RegisteredTool
 	if prompt == "/test-tool" {
 		tools = agent.DiagnosticTools()
 		messages[len(messages)-1].Text = "Llamá a gear_test y comunicá su resultado."
