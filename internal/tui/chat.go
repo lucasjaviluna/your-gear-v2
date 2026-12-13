@@ -30,7 +30,7 @@ func Run(ctx context.Context, source provider.Streamer, identity string, reportU
 	m.identity = identity
 	m.reportUsage = reportUsage
 	_, err = tea.NewProgram(m,
-		tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output),
+		tea.WithContext(ctx), tea.WithoutSignalHandler(), tea.WithInput(input), tea.WithOutput(output),
 	).Run()
 	return closeAfterRun(m, store, err)
 }
@@ -141,6 +141,9 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case "ctrl+c":
 			if (m.workspaceTurn || m.store != nil) && m.cancel != nil {
+				if m.cancelling && m.store != nil {
+					return m, tea.Quit
+				}
 				m.requestCancel()
 				return m, nil
 			}

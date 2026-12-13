@@ -34,7 +34,7 @@ func RunHome(ctx context.Context, actions HomeActions, input io.Reader, output i
 		return fmt.Errorf("no se pudo abrir la persistencia local: %w", err)
 	}
 	m := &home{ctx: ctx, actions: actions, width: 80, height: 24, store: store}
-	program := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output))
+	program := tea.NewProgram(m, tea.WithContext(ctx), tea.WithoutSignalHandler(), tea.WithInput(input), tea.WithOutput(output))
 	m.send = program.Send
 	_, err = program.Run()
 	cancel()
