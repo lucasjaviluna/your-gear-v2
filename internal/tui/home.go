@@ -233,7 +233,9 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *home) openChat(source provider.Streamer, identity string, usage bool) tea.Cmd {
 	m.chat = newChat(m.ctx, source)
-	m.chat.store = m.store
+	if m.store != nil {
+		m.chat.store = m.store
+	}
 	m.chat.identity, m.chat.reportUsage = identity, usage
 	m.chat.backToHome = true
 	m.chat.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})
