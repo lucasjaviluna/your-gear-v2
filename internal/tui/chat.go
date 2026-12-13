@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"unicode"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
+	"github.com/lucasjaviluna/your-gear-v2/internal/tools"
 )
 
 func Run(ctx context.Context, source provider.Streamer, identity string, reportUsage bool, input io.Reader, output io.Writer) error {
@@ -50,6 +52,12 @@ type chat struct {
 	turn         agent.TurnID
 	cancel       context.CancelFunc
 	events       <-chan agent.Event
+	workspace    *tools.Workspace
+	shellEnabled bool
+	workspaceTurn bool
+	cancelling   bool
+	approval     *agent.Approval
+	activeTool   string
 }
 
 func newChat(ctx context.Context, source provider.Streamer) *chat {
@@ -84,6 +92,24 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.history.GotoBottom()
 		return m, nil
 	case tea.KeyPressMsg:
+		if m.approval != nil {
+			switch msg.String() {
+			case "ctrl+y", "ctrl+n":
+				m.approval.Resolve(msg.String() == "ctrl+y")
+				m.approval = nil
+				m.status = "Procesando decisión…"
+				return m, nil
+			case "esc", "ctrl+c":
+				m.requestCancel()
+				return m, nil
+			case "pgup", "pgdown":
+				var cmd tea.Cmd
+				m.history, cmd = m.history.Update(msg)
+				return m, cmd
+			default:
+				return m, nil
+			}
+		}
 		if m.help {
 			if msg.String() == "esc" || msg.String() == "f1" {
 				m.help = false
@@ -98,11 +124,15 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.help = true
 			return m, nil
 		case "ctrl+c":
+			if m.workspaceTurn && m.cancel != nil {
+				m.requestCancel()
+				return m, nil
+			}
 			m.endTurn("Cancelado")
 			return m, tea.Quit
 		case "esc":
 			if m.cancel != nil {
-				m.endTurn("Cancelado")
+				m.requestCancel()
 			}
 			return m, nil
 		case "enter":
@@ -145,38 +175,56 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.Kind {
 		case agent.TurnFailed:
-			m.retryPrompt = m.pending
-			m.endTurn("Error del proveedor: " + msg.Err.Error())
+			if !m.workspaceTurn {
+				m.retryPrompt = m.pending
+			}
+			if m.cancelling {
+				m.endTurn("Cancelado")
+			} else {
+				m.endTurn("Error del proveedor: " + msg.Err.Error())
+			}
 			return m, nil
 		case agent.TurnCancelled:
 			m.endTurn("Cancelado")
 			return m, nil
 		case agent.TurnCompleted:
 			m.retryPrompt = ""
+			if m.cancelling {
+				m.endTurn("Cancelado")
+				return m, nil
+			}
 			m.messages = msg.History
 			m.endTurn("Completado")
 			return m, nil
 		case agent.UsageUpdated:
 			m.usage = msg.Usage
 		case agent.ToolRequested:
-			m.status = "Ejecutando herramienta de diagnóstico…"
-			m.transcript.WriteString("\n[gear_test: solicitada]\n")
+			m.activeTool = msg.Call.Name
+			m.status = "Herramienta: " + m.activeTool
+			m.transcript.WriteString("\n[" + safeTerminal(m.activeTool) + ": solicitada]\n")
 			m.updateHistory()
+		case agent.ToolApproval:
+			if !m.cancelling {
+				m.approval = msg.Approval
+				m.help = false
+				m.status = "Esperando aprobación"
+				m.transcript.WriteString("\n" + safeTerminal(msg.Approval.Preview) + "\n")
+				m.updateHistory()
+				m.history.GotoBottom()
+			}
 		case agent.ToolCompleted:
 			m.status = "Generando…"
+			label := safeTerminal(m.activeTool)
 			if msg.Result.Failed {
-				m.transcript.WriteString("[gear_test: error]\n")
+				m.transcript.WriteString("[" + label + ": error] " + safeTerminal(msg.Result.Output) + "\n")
 			} else {
-				m.transcript.WriteString("[gear_test: GEAR_TEST_OK]\n")
+				m.transcript.WriteString("[" + label + ": " + safeTerminal(msg.Result.Output) + "]\n")
 			}
+			m.activeTool = ""
+			m.approval = nil
 			m.updateHistory()
 		case agent.ModelDelta:
-			text := strings.Map(func(r rune) rune {
-				if unicode.IsControl(r) && r != '\t' && r != '\n' {
-					return -1
-				}
-				return r
-			}, msg.Text)
+			text := safeTerminal(msg.Text)
 			m.reply.WriteString(text)
 			m.transcript.WriteString(text)
 			m.updateHistory()
@@ -190,10 +238,14 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.retryPrompt = ""
+	if m.localCommand(prompt) {
+		m.input.Reset()
+		return nil
+	}
 	if m.transcript.Len() > 0 {
 		m.transcript.WriteString("\n\n")
 	}
-	m.transcript.WriteString("Vos: " + prompt + "\nGear: ")
+	m.transcript.WriteString("Vos: " + safeTerminal(prompt) + "\nGear: ")
 	m.updateHistory()
 	m.history.GotoBottom()
 	m.input.Reset()
@@ -207,12 +259,19 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.cancel = cancel
 	messages := append([]agent.Message(nil), m.messages...)
 	messages = append(messages, agent.Message{Role: agent.User, Text: prompt})
-	var tools []agent.RegisteredTool
-	if prompt == "/test-tool" {
-		tools = agent.DiagnosticTools()
+	var registry []agent.RegisteredTool
+	limits := agent.DefaultLimits()
+	required := prompt == "/test-tool"
+	m.workspaceTurn = m.workspace != nil && !required
+	m.cancelling = false
+	if required {
+		registry = agent.DiagnosticTools()
 		messages[len(messages)-1].Text = "Llamá a gear_test y comunicá su resultado."
+	} else if m.workspaceTurn {
+		registry = m.workspace.Registry(m.shellEnabled)
+		limits.Rounds, limits.Calls = 12, 10
 	}
-	m.turn, m.events = agent.StartLoop(ctx, m.source, messages, tools, agent.DefaultLimits())
+	m.turn, m.events = agent.StartLoopWithOptions(ctx, m.source, messages, registry, limits, required)
 	return nextEvent(m.events, m.turn)
 }
 
@@ -223,6 +282,14 @@ func (m *chat) endTurn(status string) {
 	m.cancel()
 	m.cancel = nil
 	m.events = nil
+	m.approval = nil
+	m.activeTool = ""
+	if m.workspaceTurn && status == "Cancelado" {
+		status = "Cancelado"
+		m.transcript.WriteString("\n[Verificá cambios ya aprobados; cancelar no revierte efectos.]\n")
+	}
+	m.workspaceTurn = false
+	m.cancelling = false
 	m.status = status
 	m.pending = ""
 	m.reply.Reset()
@@ -255,7 +322,7 @@ func (m *chat) updateHistory() {
 
 func (m *chat) View() tea.View {
 	if m.help {
-		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\n/test-tool: diagnóstico del ciclo agéntico\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
+		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\n/test-tool: diagnóstico del ciclo agéntico\n/workspace [ruta]: habilitar herramientas; /workspace off: desactivar\n/shell on|off: habilitar o deshabilitar comandos\nCtrl+Y/N: aprobar o rechazar operación pendiente\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
 		if m.backToHome {
 			help += "\nCtrl+B: volver a perfiles y cerrar esta conversación"
 		}
@@ -265,6 +332,12 @@ func (m *chat) View() tea.View {
 	}
 	title := lipgloss.NewStyle().Bold(true).Render(ansi.Truncate("Your Gear · "+m.identity, m.width, "…"))
 	status := m.status
+	if m.workspace != nil {
+		status += " · Workspace: " + safeTerminal(m.workspace.Path())
+		if m.shellEnabled {
+			status += " · Shell habilitado"
+		}
+	}
 	if m.reportUsage {
 		if m.usage == nil {
 			status += " · Tokens: desconocidos"
@@ -279,12 +352,83 @@ func (m *chat) View() tea.View {
 	if m.backToHome {
 		help = "Ctrl+B perfiles · " + help
 	}
+	if m.approval != nil {
+		help = "Ctrl+Y aprobar · Ctrl+N rechazar · Re/Av Pág revisar · Esc cancelar"
+	}
 	beforeInput := title + "\n\n" + m.history.View() + "\n" + ansi.Truncate(status, m.width, "…") + "\n"
 	view := tea.NewView(beforeInput + m.input.View() + "\n" + ansi.Truncate(help, m.width, "…"))
-	if cursor := m.input.Cursor(); cursor != nil {
+	if cursor := m.input.Cursor(); cursor != nil && m.approval == nil {
 		cursor.Position.Y += strings.Count(beforeInput, "\n")
 		view.Cursor = cursor
 	}
 	view.AltScreen = true
 	return view
+}
+
+// Only local user input can enable capabilities. Model output cannot invoke
+// these commands, and leaving a workspace drops its model-visible history.
+func (m *chat) localCommand(prompt string) bool {
+	if prompt == "/workspace off" {
+		m.workspace, m.shellEnabled = nil, false
+		m.messages = nil
+		m.status = "Workspace desactivado; contexto anterior descartado"
+		return true
+	}
+	if prompt == "/workspace" || strings.HasPrefix(prompt, "/workspace ") {
+		name := strings.TrimSpace(strings.TrimPrefix(prompt, "/workspace"))
+		if name == "" {
+			var err error
+			name, err = os.Getwd()
+			if err != nil {
+				m.status = "No se pudo obtener el directorio actual"
+				return true
+			}
+		}
+		workspace, err := tools.Open(name)
+		if err != nil {
+			m.status = "Workspace inválido; elegí una carpeta existente"
+			return true
+		}
+		m.workspace, m.shellEnabled = workspace, false
+		m.messages = nil
+		m.status = "Workspace habilitado; archivos accesibles al modelo"
+		m.transcript.WriteString("\n[Workspace habilitado: " + safeTerminal(workspace.Path()) + "; shell desactivado]\n")
+		m.updateHistory()
+		return true
+	}
+	if prompt == "/shell on" || prompt == "/shell off" {
+		if m.workspace == nil {
+			m.status = "Primero habilitá un workspace"
+			return true
+		}
+		m.shellEnabled = prompt == "/shell on"
+		m.status = "Shell desactivado"
+		if m.shellEnabled {
+			m.status = "Shell habilitado (sin sandbox; aprobación individual)"
+		}
+		return true
+	}
+	return false
+}
+
+func (m *chat) requestCancel() {
+	if !m.workspaceTurn {
+		m.endTurn("Cancelado")
+		return
+	}
+	if m.cancel != nil {
+		m.cancelling = true
+		m.approval = nil
+		m.status = "Cancelando… verificá posibles efectos"
+		m.cancel()
+	}
+}
+
+func safeTerminal(value string) string {
+	return strings.Map(func(r rune) rune {
+		if (unicode.IsControl(r) && r != '\t' && r != '\n') || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, value)
 }
