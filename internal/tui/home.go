@@ -89,9 +89,14 @@ type home struct {
 	cancel        context.CancelFunc
 	chat          *chat
 	store         *session.Store
+	pendingCount  int
+	recoveryIssue bool
 }
 
-func (m *home) Init() tea.Cmd { return m.refresh() }
+func (m *home) Init() tea.Cmd {
+	m.refreshPending()
+	return m.refresh()
+}
 
 func (m *home) work(status string, task func(context.Context, uint64) homeResult) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.ctx)
@@ -127,6 +132,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.chat.endTurn("Cancelado")
 			m.chat = nil
+			m.refreshPending()
 			m.status = ""
 			return m, nil
 		}
@@ -210,6 +216,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.choose()
 			case "r":
 				if m.page == profileList {
+					m.refreshPending()
 					return m, m.refresh()
 				}
 			}
@@ -374,6 +381,11 @@ func (m *home) View() tea.View {
 		return m.chat.View()
 	}
 	lines := []string{"Your Gear · Perfiles"}
+	if m.pendingCount > 0 {
+		lines = append(lines, fmt.Sprintf("! Recovery Center: %d sesiones pendientes", m.pendingCount), "Elegí el perfil/modelo original para recuperar o iniciá otro chat.")
+	} else if m.recoveryIssue {
+		lines = append(lines, "! No se pudo consultar las sesiones pendientes")
+	}
 	var cursor *tea.Cursor
 	if m.page == profileMenu || m.page == modelList || m.page >= apiSecret {
 		lines = append(lines, m.profile.ID+" · "+m.profile.Mode+" "+m.profile.Model)
@@ -435,4 +447,14 @@ func safeLine(value string) string {
 		}
 		return r
 	}, value)
+}
+
+func (m *home) refreshPending() {
+	if m.store == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(m.ctx, 3*time.Second)
+	defer cancel()
+	count, err := m.store.PendingCount(ctx)
+	m.pendingCount, m.recoveryIssue = count, err != nil
 }

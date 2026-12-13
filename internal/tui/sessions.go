@@ -18,11 +18,16 @@ func (m *chat) scope() string { return session.Scope(m.identity) }
 func (m *chat) detachSaved() {
 	m.saved = session.Session{}
 	m.resumePending = false
+	m.readOnly = false
+	m.recoveryData = ""
 }
 
 func (m *chat) beginSaved(prompt string) (session.TurnJournal, error) {
 	ctx, cancel := context.WithTimeout(m.ctx, 3*time.Second)
 	defer cancel()
+	if m.readOnly {
+		return nil, errors.New("sesión en solo lectura; F2 para recuperar o /new")
+	}
 	if m.resumePending {
 		return nil, errors.New("habilitá explícitamente el workspace original antes de continuar: " + m.saved.Workspace)
 	}
@@ -41,11 +46,25 @@ func (m *chat) beginSaved(prompt string) (session.TurnJournal, error) {
 	if err != nil {
 		return nil, err
 	}
-	if item.State != "ready" {
+	if item.State != "ready" && item.State != "recovering" {
 		return nil, errors.New("sesión no lista: usá /session y /review; si sigue running, reiniciá Gear")
 	}
 	// Use the last committed history, even if the UI missed a terminal event.
 	m.messages = append([]agent.Message(nil), item.History...)
+	m.recoveryData = ""
+	if item.State == "recovering" {
+		if prompt == "/test-tool" {
+			return nil, errors.New("continuá la tarea con una instrucción normal; /new para diagnóstico")
+		}
+		recovery, err := m.store.Recovery(ctx, item)
+		if err != nil {
+			return nil, err
+		}
+		m.recoveryData, err = recovery.Evidence()
+		if err != nil {
+			return nil, err
+		}
+	}
 	return m.store.Begin(ctx, item, prompt)
 }
 
@@ -57,9 +76,12 @@ func (m *chat) sessionCommand(prompt string) bool {
 	defer cancel()
 	var err error
 	switch {
+	case prompt == "/recovery":
+		m.openRecoveryCenter(false)
 	case prompt == "/sessions":
 		m.choices, err = m.store.List(ctx, m.scope())
 		if err == nil {
+			m.recoveryOnly = false
 			m.selection, m.picker = 0, true
 		}
 	case prompt == "/new":
@@ -93,13 +115,15 @@ func (m *chat) sessionCommand(prompt string) bool {
 			m.status = "Sin sesión activa"
 			return true
 		}
-		err = m.store.Review(ctx, m.saved)
-		if err == nil {
-			m.status = "Revisión confirmada; no se repite el turno anterior"
-			m.saved.State = "ready"
+		err = m.openRecoveryDetail(ctx, m.saved.ID)
+	case prompt == "/archive" || prompt == "/unarchive":
+		if m.saved.ID == "" {
+			m.status = "Sin sesión activa"
+			return true
 		}
+		err = m.openRecoveryDetail(ctx, m.saved.ID)
 	case strings.HasPrefix(prompt, "/resume "):
-		err = m.restore(ctx, strings.TrimSpace(strings.TrimPrefix(prompt, "/resume ")))
+		err = m.selectSaved(ctx, strings.TrimSpace(strings.TrimPrefix(prompt, "/resume ")))
 	case strings.HasPrefix(prompt, "/delete "):
 		args := strings.Fields(prompt)
 		if len(args) != 3 || args[2] != "confirm" {
@@ -136,6 +160,8 @@ func (m *chat) restore(ctx context.Context, id string) error {
 		return errors.New("sesión todavía running; reiniciá Gear para recuperar")
 	}
 	m.saved = item
+	m.readOnly = item.State == "review" || item.State == "archived"
+	m.recoveryData = ""
 	m.messages = append([]agent.Message(nil), item.History...)
 	m.workspace, m.shellEnabled = nil, false
 	m.resumePending = item.Workspace != ""
@@ -163,13 +189,13 @@ func (m *chat) restore(ctx context.Context, id string) error {
 	if m.resumePending {
 		m.transcript.WriteString("Habilitá explícitamente el workspace original: " + safeTerminal(item.Workspace) + "\n")
 	}
-	if item.State == "review" {
+	if item.State == "review" || item.State == "recovering" || item.State == "archived" {
 		report, err := m.store.Inspect(ctx, item)
 		if err != nil {
 			report = "No se pudo inspeccionar el último turno. Revisá el proyecto antes de continuar."
 		}
 		m.transcript.WriteString(safeTerminal(report) + "\nUsá /review únicamente después de verificar los efectos. El turno parcial no se reenvía.\n")
-		m.status = "Sesión requiere revisión"
+		m.status = recoveryLabel(item)
 	}
 	m.updateHistory()
 	m.history.GotoBottom()
@@ -190,7 +216,7 @@ func (m *chat) pick(msg tea.KeyPressMsg) tea.Cmd {
 		if len(m.choices) != 0 {
 			ctx, cancel := context.WithTimeout(m.ctx, 3*time.Second)
 			defer cancel()
-			if err := m.restore(ctx, m.choices[m.selection].ID); err != nil {
+			if err := m.selectSaved(ctx, m.choices[m.selection].ID); err != nil {
 				m.status = safeTerminal(err.Error())
 			}
 			m.picker = false
@@ -200,11 +226,14 @@ func (m *chat) pick(msg tea.KeyPressMsg) tea.Cmd {
 }
 
 func (m *chat) pickerView() tea.View {
-	lines := []string{"Your Gear · Sesiones del perfil/modelo actual", "↑/↓ elegir · Enter restaurar · Esc volver"}
+	lines := []string{"Your Gear · Sesiones del perfil/modelo actual", "↑/↓ elegir · Enter abrir · Esc nueva conversación"}
+	if m.recoveryOnly {
+		lines[0] = fmt.Sprintf("Recovery Center · %d pendientes", len(m.choices))
+	}
 	if len(m.choices) == 0 {
 		lines = append(lines, "No hay sesiones guardadas.")
 	}
-	rows := max(1, m.history.Height()-2)
+	rows := max(1, (m.history.Height()-2)/2)
 	start := max(0, m.selection-rows+1)
 	for i := start; i < min(len(m.choices), start+rows); i++ {
 		item := m.choices[i]
@@ -216,10 +245,14 @@ func (m *chat) pickerView() tea.View {
 		if workspace == "" {
 			workspace = "(sin workspace)"
 		}
-		lines = append(lines, fmt.Sprintf("%s%s · %s · %s · %s", prefix, item.ID, item.State, safeTerminal(workspace), item.Updated[:min(19, len(item.Updated))]))
+		lines = append(lines, fmt.Sprintf("%s%s · %s · %s", prefix, recoveryLabel(item), item.ID[:min(8, len(item.ID))], safeLine(workspace)))
+		lines = append(lines, "  "+safeLine(item.LastPrompt))
 	}
 	for i, line := range lines {
 		lines[i] = ansi.Truncate(line, m.width, "…")
+	}
+	if m.status != "" && m.status != "Listo" {
+		lines = append(lines, ansi.Truncate(safeLine(m.status), m.width, "…"))
 	}
 	view := tea.NewView(strings.Join(lines, "\n"))
 	view.AltScreen = true
