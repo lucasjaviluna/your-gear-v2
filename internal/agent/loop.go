@@ -132,6 +132,9 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 				stop(err)
 				return
 			}
+			if round > 0 && allUsageKnown && !emit(Event{Kind: UsageUpdated}) {
+				return
+			}
 			var stream <-chan TextEvent
 			if supportsTools {
 				stream = advanced.StreamTools(run, history, specs, round == 0 && len(specs) != 0)
@@ -168,6 +171,8 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 						reported = true
 						remaining := limits.ReportTokens - used.InputTokens - used.OutputTokens
 						if u.InputTokens > remaining || u.OutputTokens > remaining-u.InputTokens {
+							// The total is not reliable after rejecting an over-budget report.
+							emit(Event{Kind: UsageUpdated})
 							stop(errors.New("presupuesto de tokens reportados excedido"))
 							return
 						}
@@ -198,11 +203,8 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 					calls = append(calls, item.Calls...)
 				}
 			}
-			if !reported && allUsageKnown {
+			if !reported {
 				allUsageKnown = false
-				if round > 0 && !emit(Event{Kind: UsageUpdated}) {
-					return
-				}
 			}
 			answer := Message{Role: Assistant, Text: reply.String(), Calls: calls}
 			if len(calls) == 0 {

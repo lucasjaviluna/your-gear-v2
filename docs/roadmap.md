@@ -66,4 +66,4 @@ Las pruebas con un servidor OAuth/HTTPS local y un JWKS de prueba verifican regi
 
 ## Evidencia H1
 
-Se agregan pruebas de múltiples rondas, correlación, rechazo de llamadas inesperadas, límites y cancelación. CI pendiente. Aceptación manual: abrir Gear, enviar un mensaje normal, ejecutar `/test-tool`, verificar solicitud, resultado y respuesta final, enviar otro mensaje, cancelar un turno y comprobar que el siguiente funciona. Repetir con simulador, API key y ChatGPT sin cambiar modalidad. Registrar modelo, modalidad, uso y errores sin secretos. H2 añade herramientas reales.
+Se agregan pruebas de múltiples rondas, correlación, rechazo de llamadas inesperadas, límites, timeout, conversación TUI y fixtures HTTPS en ambas modalidades. CI pendiente. Aceptación manual: abrir Gear, enviar un mensaje normal, ejecutar `/test-tool`, verificar solicitud, resultado y respuesta final, enviar otro mensaje, cancelar un turno y comprobar que el siguiente funciona. Repetir con simulador, API key y ChatGPT sin cambiar modalidad. Registrar modelo, modalidad, uso y errores sin secretos. H2 añade herramientas reales.

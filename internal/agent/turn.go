@@ -40,8 +40,8 @@ type Event struct {
 	History  []Message
 }
 
-// TextEvent is the input from the existing text transports. Closing the stream
-// without an error signals completion.
+// TextEvent carries text, reported usage and complete calls from a model.
+// Closing the stream without an error signals completion.
 type TextEvent struct {
 	Text  string
 	Usage *Usage
