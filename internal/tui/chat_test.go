@@ -152,3 +152,21 @@ func TestChatHelpAndSmallTerminal(t *testing.T) {
 		t.Fatal("escape did not return to chat")
 	}
 }
+
+func TestChatDiagnosticAndNextMessage(t *testing.T) {
+	m := newChat(t.Context(), provider.Fake{})
+	next := m.startTurn("/test-tool")
+	for i := 0; next != nil && i < 20; i++ {
+		_, next = m.Update(next())
+	}
+	if m.status != "Completado" || len(m.messages) != 4 || !strings.Contains(m.transcript.String(), "[gear_test: GEAR_TEST_OK]") {
+		t.Fatalf("diagnostic did not finish: %q", m.transcript.String())
+	}
+	next = m.startTurn("hola")
+	for i := 0; next != nil && i < 20; i++ {
+		_, next = m.Update(next())
+	}
+	if m.status != "Completado" || len(m.messages) != 6 {
+		t.Fatalf("conversation did not continue: %q", m.status)
+	}
+}

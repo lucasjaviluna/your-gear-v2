@@ -153,14 +153,23 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case agent.TurnCompleted:
 			m.retryPrompt = ""
-			m.messages = append(m.messages,
-				agent.Message{Role: agent.User, Text: m.pending},
-				agent.Message{Role: agent.Assistant, Text: m.reply.String()},
-			)
+			m.messages = msg.History
 			m.endTurn("Completado")
 			return m, nil
 		case agent.UsageUpdated:
 			m.usage = msg.Usage
+		case agent.ToolRequested:
+			m.status = "Ejecutando herramienta de diagnóstico…"
+			m.transcript.WriteString("\n[gear_test: solicitada]\n")
+			m.updateHistory()
+		case agent.ToolCompleted:
+			m.status = "Generando…"
+			if msg.Result.Failed {
+				m.transcript.WriteString("[gear_test: error]\n")
+			} else {
+				m.transcript.WriteString("[gear_test: GEAR_TEST_OK]\n")
+			}
+			m.updateHistory()
 		case agent.ModelDelta:
 			text := strings.Map(func(r rune) rune {
 				if unicode.IsControl(r) && r != '\t' && r != '\n' {
@@ -198,7 +207,12 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.cancel = cancel
 	messages := append([]agent.Message(nil), m.messages...)
 	messages = append(messages, agent.Message{Role: agent.User, Text: prompt})
-	m.turn, m.events = agent.StartText(ctx, m.source, messages)
+	var tools []agent.RegisteredTool
+	if prompt == "/test-tool" {
+		tools = agent.DiagnosticTools()
+		messages[len(messages)-1].Text = "Llamá a gear_test y comunicá su resultado."
+	}
+	m.turn, m.events = agent.StartLoop(ctx, m.source, messages, tools, agent.DefaultLimits())
 	return nextEvent(m.events, m.turn)
 }
 
@@ -241,7 +255,7 @@ func (m *chat) updateHistory() {
 
 func (m *chat) View() tea.View {
 	if m.help {
-		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
+		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\n/test-tool: diagnóstico del ciclo agéntico\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
 		if m.backToHome {
 			help += "\nCtrl+B: volver a perfiles y cerrar esta conversación"
 		}

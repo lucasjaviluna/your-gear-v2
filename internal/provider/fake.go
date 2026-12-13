@@ -2,7 +2,11 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"time"
+
+	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 )
 
 // Fake streams a deterministic response locally.
@@ -40,4 +44,35 @@ func (f Fake) Stream(ctx context.Context, messages []Message) <-chan Event {
 		}
 	}()
 	return events
+}
+
+// StreamTools simulates one complete call and its correlated follow-up.
+func (f Fake) StreamTools(ctx context.Context, messages []Message, tools []agent.ToolSpec, required bool) <-chan Event {
+	if len(tools) == 0 || len(messages) == 0 {
+		return f.Stream(ctx, messages)
+	}
+	out := make(chan Event)
+	go func() {
+		defer close(out)
+		var event Event
+		if required {
+			event.Calls = []agent.ToolCall{{ID: fmt.Sprintf("fake_call_%d", len(messages)), Name: "gear_test", Arguments: json.RawMessage("{}")}}
+		} else if result := messages[len(messages)-1].Result; result != nil {
+			event.Text = "Diagnóstico: " + result.Output
+		} else {
+			event.Text = "Diagnóstico sin resultado."
+		}
+		timer := time.NewTimer(f.Delay)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		select {
+		case <-ctx.Done():
+		case out <- event:
+		}
+	}()
+	return out
 }

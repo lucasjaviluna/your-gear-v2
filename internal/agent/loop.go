@@ -1,0 +1,273 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+)
+
+// ToolSpec describes a function without exposing its executor to the provider.
+type ToolSpec struct {
+	Name        string
+	Description string
+	Parameters  map[string]any
+}
+
+type RegisteredTool struct {
+	Spec     ToolSpec
+	Validate func(json.RawMessage) error
+	Execute  func(context.Context, json.RawMessage) (string, error)
+}
+
+// ToolStreamer emits complete calls only after a successful model response.
+type ToolStreamer interface {
+	StreamTools(context.Context, []Message, []ToolSpec, bool) <-chan TextEvent
+}
+
+type Limits struct {
+	Rounds       int
+	Calls        int
+	Timeout      time.Duration
+	ReportTokens int64
+	TextBytes    int
+}
+
+func DefaultLimits() Limits {
+	return Limits{Rounds: 4, Calls: 4, Timeout: 5 * time.Minute, ReportTokens: 100000, TextBytes: 256 << 10}
+}
+
+// DiagnosticTools has no external side effects and must be enabled explicitly.
+func DiagnosticTools() []RegisteredTool {
+	return []RegisteredTool{{
+		Spec: ToolSpec{
+			Name:        "gear_test",
+			Description: "Devuelve un resultado fijo de diagnóstico.",
+			Parameters:  map[string]any{"type": "object", "properties": map[string]any{}, "required": []string{}, "additionalProperties": false},
+		},
+		Validate: func(raw json.RawMessage) error {
+			var args map[string]json.RawMessage
+			if json.Unmarshal(raw, &args) != nil || args == nil || len(args) != 0 {
+				return errors.New("argumentos de diagnóstico inválidos")
+			}
+			return nil
+		},
+		Execute: func(context.Context, json.RawMessage) (string, error) {
+			return "GEAR_TEST_OK", nil
+		},
+	}}
+}
+
+// StartLoop publishes history only on success and never retries automatically.
+// Providers and executors must cooperate with context cancellation.
+func StartLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits) (TurnID, <-chan Event) {
+	id := TurnID(turnIDs.Add(1))
+	out := make(chan Event, 1)
+	history := append([]Message(nil), messages...)
+	go func() {
+		defer close(out)
+		run, cancel := context.WithTimeout(ctx, limits.Timeout)
+		defer cancel()
+		var sequence uint64
+		emit := func(event Event) bool {
+			event.Turn, event.Sequence = id, sequence+1
+			select {
+			case out <- event:
+				sequence++
+				return true
+			case <-ctx.Done():
+				return false
+			}
+		}
+		stop := func(err error) {
+			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+				select {
+				case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled}:
+				default:
+				}
+				return
+			}
+			emit(Event{Kind: TurnFailed, Err: err})
+		}
+		if !emit(Event{Kind: TurnStarted}) {
+			return
+		}
+		if limits.Rounds < 1 || limits.Calls < 1 || limits.Timeout <= 0 || limits.ReportTokens < 1 || limits.TextBytes < 1 {
+			stop(errors.New("presupuesto inválido"))
+			return
+		}
+		if err := ValidateMessages(history); err != nil {
+			stop(err)
+			return
+		}
+		registry := make(map[string]RegisteredTool, len(tools))
+		specs := make([]ToolSpec, 0, len(tools))
+		for _, tool := range tools {
+			if _, duplicate := registry[tool.Spec.Name]; duplicate || tool.Spec.Name == "" || tool.Validate == nil || tool.Execute == nil {
+				stop(errors.New("registro de herramientas inválido"))
+				return
+			}
+			registry[tool.Spec.Name] = tool
+			specs = append(specs, tool.Spec)
+		}
+		advanced, supportsTools := source.(ToolStreamer)
+		if !supportsTools {
+			if len(tools) != 0 {
+				stop(errors.New("el proveedor no admite herramientas"))
+				return
+			}
+			for _, msg := range history {
+				if msg.Role == Tool || len(msg.Calls) != 0 {
+					stop(errors.New("el proveedor no admite historial de herramientas"))
+					return
+				}
+			}
+		}
+		var used Usage
+		allUsageKnown := true
+		callsUsed, bytesUsed := 0, 0
+		for round := 0; round < limits.Rounds; round++ {
+			if err := run.Err(); err != nil {
+				stop(err)
+				return
+			}
+			if round > 0 && allUsageKnown && !emit(Event{Kind: UsageUpdated}) {
+				return
+			}
+			var stream <-chan TextEvent
+			if supportsTools {
+				stream = advanced.StreamTools(run, history, specs, round == 0 && len(specs) != 0)
+			} else {
+				stream = source.Stream(run, history)
+			}
+			var reply strings.Builder
+			var calls []ToolCall
+			reported := false
+		read:
+			for {
+				select {
+				case <-run.Done():
+					stop(run.Err())
+					return
+				case item, open := <-stream:
+					if err := run.Err(); err != nil {
+						stop(err)
+						return
+					}
+					if !open {
+						break read
+					}
+					if item.Err != nil {
+						stop(item.Err)
+						return
+					}
+					if item.Usage != nil {
+						u := item.Usage
+						if reported || u.InputTokens < 0 || u.OutputTokens < 0 {
+							stop(errors.New("uso del modelo inválido"))
+							return
+						}
+						reported = true
+						remaining := limits.ReportTokens - used.InputTokens - used.OutputTokens
+						if u.InputTokens > remaining || u.OutputTokens > remaining-u.InputTokens {
+							// The total is not reliable after rejecting an over-budget report.
+							emit(Event{Kind: UsageUpdated})
+							stop(errors.New("presupuesto de tokens reportados excedido"))
+							return
+						}
+						used.InputTokens += u.InputTokens
+						used.OutputTokens += u.OutputTokens
+						if allUsageKnown {
+							snapshot := used
+							if !emit(Event{Kind: UsageUpdated, Usage: &snapshot}) {
+								return
+							}
+						}
+					}
+					if item.Text != "" {
+						if len(item.Text) > limits.TextBytes-bytesUsed {
+							stop(errors.New("límite de texto excedido"))
+							return
+						}
+						bytesUsed += len(item.Text)
+						reply.WriteString(item.Text)
+						if !emit(Event{Kind: ModelDelta, Text: item.Text}) {
+							return
+						}
+					}
+					if len(item.Calls) > limits.Calls-callsUsed-len(calls) {
+						stop(errors.New("límite de llamadas excedido"))
+						return
+					}
+					calls = append(calls, item.Calls...)
+				}
+			}
+			if !reported {
+				allUsageKnown = false
+			}
+			answer := Message{Role: Assistant, Text: reply.String(), Calls: calls}
+			if len(calls) == 0 {
+				if answer.Text == "" || (round == 0 && len(specs) != 0) {
+					stop(errors.New("el modelo terminó sin la respuesta o llamada solicitada"))
+					return
+				}
+				history = append(history, answer)
+				emit(Event{Kind: TurnCompleted, History: history})
+				return
+			}
+			if round+1 == limits.Rounds || used.InputTokens+used.OutputTokens >= limits.ReportTokens {
+				stop(errors.New("presupuesto agotado antes de ejecutar herramientas"))
+				return
+			}
+			// Validate the entire batch before any execution.
+			candidate := append(append([]Message(nil), history...), answer)
+			for _, call := range calls {
+				tool, ok := registry[call.Name]
+				if !ok || len(call.Arguments) > 16<<10 {
+					stop(errors.New("herramienta no autorizada o argumentos demasiado grandes"))
+					return
+				}
+				if err := tool.Validate(call.Arguments); err != nil {
+					stop(errors.New("argumentos de herramienta inválidos"))
+					return
+				}
+				candidate = append(candidate, Message{Role: Tool, Result: &ToolResult{CallID: call.ID}})
+			}
+			if err := ValidateMessages(candidate); err != nil {
+				stop(err)
+				return
+			}
+			history = append(history, answer)
+			for _, call := range calls {
+				if err := run.Err(); err != nil {
+					stop(err)
+					return
+				}
+				if !emit(Event{Kind: ToolRequested, Call: &call}) {
+					return
+				}
+				if err := run.Err(); err != nil {
+					stop(err)
+					return
+				}
+				output, err := registry[call.Name].Execute(run, call.Arguments)
+				if run.Err() != nil {
+					stop(run.Err())
+					return
+				}
+				result := &ToolResult{CallID: call.ID, Output: output, Failed: err != nil}
+				if err != nil || len(output) > 16<<10 {
+					result.Output, result.Failed = "la herramienta no pudo completar la operación", true
+				}
+				history = append(history, Message{Role: Tool, Result: result})
+				callsUsed++
+				if !emit(Event{Kind: ToolCompleted, Result: result}) {
+					return
+				}
+			}
+		}
+		stop(errors.New("límite de rondas alcanzado"))
+	}()
+	return id, out
+}

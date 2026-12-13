@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. Quedan pendientes la aceptación de H0.D y H0.5, y los hitos H1–H14.
+Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están implementados en código; CI y aceptación pendientes, junto con H0.D, H0.5 y H2–H14.
 
 ## Hitos e incrementos
 
@@ -44,7 +44,7 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 ## Próximo paso
 Completar la validación manual de H0.5 y avanzar en paralelo con la validación real restante de H0.D, que cubre autenticación, streaming y tool calling.
 
-H1.A establece los contratos internos de mensajes y eventos y los prueba con la conversación de texto existente. H1.B es el siguiente incremento del motor y depende de la aceptación indicada en esta hoja de ruta.
+H1.A–C incorporan contratos, loop en la TUI, diagnóstico opt-in, llamadas y resultados correlacionados, cancelación y límites. Pendiente: CI, prueba manual con simulador y perfiles reales, y el gate previo de H0.D/H0.5.
 
 H0.5.A–C incorporan conversación multilínea, menú de perfiles, conexión y diagnóstico en la TUI. Hay evidencia manual reportada de conversación en PowerShell y del cursor en Git Bash con `winpty`. Queda pendiente validar el recorrido completo de perfiles con cuentas reales y realizar las pruebas manuales de Linux y macOS.
 
@@ -63,3 +63,7 @@ Los tests con un servidor HTTPS local y credenciales sintéticas cubren validaci
 ## Evidencia H0.C
 
 Las pruebas con un servidor OAuth/HTTPS local y un JWKS de prueba verifican registro, state, PKCE, firma y nonce, continuidad de identidad, permiso ausente, rotación concurrente, revocación y almacenamiento cifrado. El transporte del plan tiene pruebas de catálogo, cuerpo de Responses y diagnósticos de admisión. En Windows se comprobó el diagnóstico de un perfil sin vincular y la lectura de una sesión sintética cifrada con una llave de Credential Manager. La prueba con cuenta ChatGPT real sigue en [H0.D](providers-auth.md#prueba-real-del-plan).
+
+## Evidencia H1
+
+Se agregan pruebas de múltiples rondas, correlación, rechazo de llamadas inesperadas, límites, timeout, conversación TUI y fixtures HTTPS en ambas modalidades. CI pendiente. Aceptación manual: abrir Gear, enviar un mensaje normal, ejecutar `/test-tool`, verificar solicitud, resultado y respuesta final, enviar otro mensaje, cancelar un turno y comprobar que el siguiente funciona. Repetir con simulador, API key y ChatGPT sin cambiar modalidad. Registrar modelo, modalidad, uso y errores sin secretos. H2 añade herramientas reales.

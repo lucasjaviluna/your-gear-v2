@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	"github.com/openai/openai-go/v4/option"
 )
 
@@ -21,6 +22,10 @@ type ChatGPT struct {
 }
 
 func (p *ChatGPT) Stream(ctx context.Context, messages []Message) <-chan Event {
+	return p.StreamTools(ctx, messages, nil, false)
+}
+
+func (p *ChatGPT) StreamTools(ctx context.Context, messages []Message, tools []agent.ToolSpec, required bool) <-chan Event {
 	out := make(chan Event)
 	go func() {
 		defer close(out)
@@ -49,7 +54,7 @@ func (p *ChatGPT) Stream(ctx context.Context, messages []Message) <-chan Event {
 		defer cancel()
 		model := NewOpenAI(token, p.Model)
 		model.plan = true
-		model.stream(requestCtx, messages, emit)
+		model.streamTools(requestCtx, messages, tools, required, emit)
 	}()
 	return out
 }
