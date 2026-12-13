@@ -10,6 +10,7 @@ import (
 	"github.com/lucasjaviluna/your-gear-v2/internal/auth"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
 	"github.com/lucasjaviluna/your-gear-v2/internal/session"
+	"github.com/lucasjaviluna/your-gear-v2/internal/tools"
 )
 
 type recoverySource struct {
@@ -31,7 +32,13 @@ func TestRecoveryCenterStartupAndContext(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	item, err := store.Create(ctx, session.Scope("test model"), workspace)
+	// Match the production path: sessions store Workspace.Path(), not the
+	// raw input, which may contain symlinks or Windows short path aliases.
+	canonical, err := tools.Open(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := store.Create(ctx, session.Scope("test model"), canonical.Path())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +98,7 @@ func TestRecoveryCenterStartupAndContext(t *testing.T) {
 	// with beginSaved before the runtime selects workspace tool transport.
 	m.startTurn("/workspace " + workspace)
 	if m.workspace == nil || m.shellEnabled || m.input.Value() != continuationPrompt {
-		t.Fatal("workspace confirmation did not prepare continuation")
+		t.Fatalf("workspace confirmation did not prepare continuation: status=%q stored=%q input=%q", m.status, m.saved.Workspace, m.input.Value())
 	}
 	journal, err := m.beginSaved("continue")
 	if err != nil {
