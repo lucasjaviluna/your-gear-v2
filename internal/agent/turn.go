@@ -9,22 +9,25 @@ import (
 type Usage struct {
 	InputTokens  int64
 	OutputTokens int64
+	CachedTokens int64 `json:",omitempty"`
+	CachedKnown  bool  `json:",omitempty"`
 }
 
 type EventKind string
 
 const (
-	TurnStarted   EventKind = "turn.started"
-	ModelDelta    EventKind = "model.delta"
-	ToolRequested EventKind = "tool.requested"
-	ToolApproval  EventKind = "tool.approval"
-	ToolDecision  EventKind = "tool.decision"
-	ToolExecuting EventKind = "tool.executing"
-	ToolCompleted EventKind = "tool.completed"
-	UsageUpdated  EventKind = "usage.updated"
-	TurnCompleted EventKind = "turn.completed"
-	TurnFailed    EventKind = "turn.failed"
-	TurnCancelled EventKind = "turn.cancelled"
+	TurnStarted      EventKind = "turn.started"
+	ContextCompacted EventKind = "context.compacted"
+	ModelDelta       EventKind = "model.delta"
+	ToolRequested    EventKind = "tool.requested"
+	ToolApproval     EventKind = "tool.approval"
+	ToolDecision     EventKind = "tool.decision"
+	ToolExecuting    EventKind = "tool.executing"
+	ToolCompleted    EventKind = "tool.completed"
+	UsageUpdated     EventKind = "usage.updated"
+	TurnCompleted    EventKind = "turn.completed"
+	TurnFailed       EventKind = "turn.failed"
+	TurnCancelled    EventKind = "turn.cancelled"
 )
 
 type TurnID uint64
@@ -43,6 +46,7 @@ type Event struct {
 	History  []Message
 	Approval *Approval
 	Decision string
+	Covered  int
 }
 
 // TextEvent carries text, reported usage and complete calls from a model.

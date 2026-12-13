@@ -152,6 +152,34 @@ func (w *Workspace) Read(ctx context.Context, name string) (string, error) {
 	return readText(root, name)
 }
 
+// ProjectInstructions reads the root project instructions, if present.
+func (w *Workspace) ProjectInstructions(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	root, err := w.root()
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	info, err := inspect(root, "AGENTS.md", true)
+	if err != nil {
+		return "", err
+	}
+	if info == nil {
+		return "", nil
+	}
+	const maxInstructions = 16 << 10
+	if !info.Mode().IsRegular() || info.Size() > maxInstructions {
+		return "", errors.New("AGENTS.md debe ser un archivo regular de hasta 16 KiB")
+	}
+	text, err := readText(root, "AGENTS.md")
+	if len(text) > maxInstructions {
+		return "", errors.New("AGENTS.md supera 16 KiB")
+	}
+	return text, err
+}
+
 func openDir(root *os.Root, name string) (*os.File, error) {
 	info, err := inspect(root, name, false)
 	if err != nil || !info.IsDir() {

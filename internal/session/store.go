@@ -59,6 +59,7 @@ type Session struct {
 
 type Entry struct {
 	Kind, Text, Decision string
+	Covered              int `json:",omitempty"`
 	Call                 *agent.ToolCall
 	Result               *agent.ToolResult
 	Usage                *agent.Usage
@@ -282,7 +283,7 @@ type Journal struct {
 func (j *Journal) Record(event agent.Event) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	entry := Entry{Kind: string(event.Kind), Text: event.Text, Decision: event.Decision, Call: event.Call, Result: event.Result, Usage: event.Usage}
+	entry := Entry{Kind: string(event.Kind), Text: event.Text, Decision: event.Decision, Call: event.Call, Result: event.Result, Usage: event.Usage, Covered: event.Covered}
 	if event.Approval != nil {
 		entry.Text = event.Approval.Preview
 	}

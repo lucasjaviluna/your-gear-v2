@@ -1,8 +1,10 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están mergeados. H2.A–C están mergeados con contexto de entorno. H3.A–C tienen implementación propuesta; CI y aceptación manual pendientes. H4–H14 pendientes de implementación.
+Actualizado: 2026-12-13. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C, H2.A–C y H3.A–C están mergeados. El usuario informó resultados satisfactorios de la prueba manual de sesiones; la aceptación completa y las pruebas restantes por modalidad y plataforma siguen pendientes. H4–H14 están pendientes de implementación.
 
 ## Hitos e incrementos
+
+H4 en desarrollo. La primera implementación lee el `AGENTS.md` raíz del workspace y limita el contexto por bytes de la representación interna. Cerca del límite prepara un extracto de turnos confirmados, registra su cobertura en el journal SQLite y conserva el historial completo. `/compact` solicita un extracto en el siguiente envío y `/compact auto on|off` controla el comportamiento en el chat actual. La TUI muestra tokens de caché cuando el proveedor los reporta. Quedan pendientes el presupuesto por identidad de modelo, las instrucciones de subdirectorios, la reutilización del extracto al reabrir y la evaluación de caché con cuentas reales.
 
 | Hito | Incrementos / entregables | Criterios de aceptación / evidencia |
 |---|---|---|
@@ -84,7 +86,7 @@ La implementación de `MemoryConnector` y la asociación efectiva de sesiones YT
 
 ## Evidencia H3
 
-Implementación propuesta de SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. CI y prueba interactiva real pendientes. Ver [sesiones](sessions.md). Próximo hito de desarrollo: H4, una vez revisado H3.
+H3.A–C integrados en main mediante el PR #11. Incluye SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. El usuario informó que la prueba manual propuesta de sesiones y recuperación fue satisfactoria; no se detallaron todos los escenarios ni plataformas. `go test ./...` pasó en Windows. Las pruebas reales restantes por modalidad y plataforma siguen pendientes. Ver [sesiones](sessions.md). Próximo incremento de desarrollo: H4.A.
 
 H3.C incluye cierre ordenado: espera explícita de finalización del runtime y checkpoint antes de cerrar SQLite; cancelación por teclado y señales del proceso; fallback acotado ante worker no cooperativo y recuperación por checkpoints. Pruebas de cierre agregadas; aceptación manual pendiente.
 
