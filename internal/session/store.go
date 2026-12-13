@@ -26,6 +26,23 @@ const (
 	maxJournal  = 32 << 20
 )
 
+// SessionStore is the operational persistence contract used by the TUI.
+// It is intentionally unrelated to the future memory connector.
+type SessionStore interface {
+	Create(context.Context, string, string) (Session, error)
+	List(context.Context, string) ([]Session, error)
+	Load(context.Context, string, string) (Session, error)
+	Begin(context.Context, Session, string) (TurnJournal, error)
+	Review(context.Context, Session) error
+	Delete(context.Context, Session) error
+	Inspect(context.Context, Session) (string, error)
+	Diagnostic(context.Context) error
+}
+
+type TurnJournal interface {
+	Record(agent.Event) error
+}
+
 type Store struct {
 	db   *sql.DB
 	lock *flock.Flock
@@ -224,7 +241,7 @@ func changed(res sql.Result) error {
 	return nil
 }
 
-func (s *Store) Begin(ctx context.Context, item Session, prompt string) (*Journal, error) {
+func (s *Store) Begin(ctx context.Context, item Session, prompt string) (TurnJournal, error) {
 	if len(prompt) > 16<<10 {
 		return nil, errors.New("prompt demasiado grande")
 	}
@@ -238,7 +255,7 @@ func (s *Store) Begin(ctx context.Context, item Session, prompt string) (*Journa
 		return nil, err
 	}
 	if err := changed(res); err != nil {
-		return nil, err
+		return nil, errors.New("sesión no disponible o límite de almacenamiento alcanzado; usá /new o eliminá una sesión")
 	}
 	id := rand.Text()
 	if _, err := tx.ExecContext(ctx, "INSERT INTO turns(id,session_id,started,status,prompt) VALUES(?,?,?,'running',?)", id, item.ID, now(), prompt); err != nil {
@@ -333,7 +350,7 @@ func (s *Store) Delete(ctx context.Context, item Session) error {
 	return changed(res)
 }
 
-// Inspection returns a bounded human-readable tail of the most recent turn.
+// Inspection returns a bounded human-readable report of the most recent turn.
 // The durable journal retains all events within its per-session budget.
 func (s *Store) Inspect(ctx context.Context, item Session) (string, error) {
 	var turn, prompt, status string
@@ -344,7 +361,7 @@ func (s *Store) Inspect(ctx context.Context, item Session) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT kind,payload FROM events WHERE turn_id=? AND kind!='model.delta' ORDER BY seq LIMIT 100", turn)
+	rows, err := s.db.QueryContext(ctx, "SELECT kind,payload FROM events WHERE turn_id=? ORDER BY seq", turn)
 	if err != nil {
 		return "", err
 	}
@@ -352,6 +369,7 @@ func (s *Store) Inspect(ctx context.Context, item Session) (string, error) {
 	var out strings.Builder
 	fmt.Fprintf(&out, "Último turno: %s\nPrompt: %q\n", status, prompt)
 	pending := make(map[string]string)
+	var partial strings.Builder
 	for rows.Next() {
 		var kind string
 		var data []byte
@@ -361,6 +379,12 @@ func (s *Store) Inspect(ctx context.Context, item Session) (string, error) {
 		var e Entry
 		if err := json.Unmarshal(data, &e); err != nil {
 			return "", err
+		}
+		if kind == string(agent.ModelDelta) {
+			if partial.Len() < 8192 {
+				partial.WriteString(e.Text[:min(len(e.Text), 8192-partial.Len())])
+			}
+			continue
 		}
 		if kind == string(agent.ToolExecuting) && e.Call != nil {
 			pending[e.Call.ID] = e.Call.Name
@@ -376,11 +400,14 @@ func (s *Store) Inspect(ctx context.Context, item Session) (string, error) {
 				fmt.Fprintf(&out, "Argumentos: %s\n", e.Call.Arguments)
 			}
 		} else if e.Result != nil {
-			fmt.Fprintf(&out, "%s [%s] error=%t\n", kind, e.Result.CallID, e.Result.Failed)
+			fmt.Fprintf(&out, "%s [%s] error=%t\nResultado: %q\n", kind, e.Result.CallID, e.Result.Failed, e.Result.Output[:min(len(e.Result.Output), 2048)])
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return "", err
+	}
+	if status != "completed" && partial.Len() != 0 {
+		fmt.Fprintf(&out, "Respuesta parcial (hasta 8 KiB): %q\n", partial.String())
 	}
 	for id, name := range pending {
 		fmt.Fprintf(&out, "EFECTO INCIERTO: %s [%s]; verificar antes de continuar.\n", name, id)

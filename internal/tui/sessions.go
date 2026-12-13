@@ -20,7 +20,7 @@ func (m *chat) detachSaved() {
 	m.resumePending = false
 }
 
-func (m *chat) beginSaved(prompt string) (*session.Journal, error) {
+func (m *chat) beginSaved(prompt string) (session.TurnJournal, error) {
 	ctx, cancel := context.WithTimeout(m.ctx, 3*time.Second)
 	defer cancel()
 	if m.resumePending {
@@ -44,6 +44,8 @@ func (m *chat) beginSaved(prompt string) (*session.Journal, error) {
 	if item.State != "ready" {
 		return nil, errors.New("sesión no lista: usá /session y /review; si sigue running, reiniciá Gear")
 	}
+	// Use the last committed history, even if the UI missed a terminal event.
+	m.messages = append([]agent.Message(nil), item.History...)
 	return m.store.Begin(ctx, item, prompt)
 }
 

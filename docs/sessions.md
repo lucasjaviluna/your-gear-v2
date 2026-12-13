@@ -1,0 +1,32 @@
+# H3 · Sesiones locales de YG2
+
+## Persistencia
+
+SQLite propia con `database/sql` y `modernc.org/sqlite` v1.58.0, sin YTK ni Engram como dependencias. El almacén usa el directorio devuelto por `os.UserConfigDir()`, bajo `your-gear/session-store/sessions.sqlite`. Migración numerada v1 con `PRAGMA user_version`, transacción, WAL y synchronous FULL. Esquema: sessions (identidad, workspace, estado, historial JSON, referencia externa opcional), turns (prompt y estado), events (secuencia y payload). Un lock del SO permite una sola instancia Gear por almacén; otra instancia recibe error explícito. La liberación tras caída permite identificar turnos interrumpidos.
+
+Los permisos se solicitan como 0700 en directorio y 0600 en archivo; en Windows rigen ACL del usuario. No hay cifrado de aplicación ni redacción general de secretos en los mensajes: no pegar secretos y proteger el directorio. No se persisten credenciales del keyring ni tokens OAuth como parte del contrato. El scope es un hash de la identidad visible seleccionada (perfil/modalidad/modelo y cuenta cuando se informa); es filtro local, no frontera de seguridad entre usuarios. Los prompts y resultados pueden contener datos sensibles. No hay sincronización, exportación ni backup automático.
+
+## Durabilidad y recuperación
+
+Antes de una solicitud se crea un turno running. El recorder confirma eventos (incluidos deltas) antes de publicarlos, y la decisión e intención de ejecutar antes de cualquier operación que usa PreparedTool. Si falla una escritura del journal, se detiene el loop; no se ejecuta una acción cuya intención no pudo confirmarse. ToolCompleted guarda resultado si se alcanza ese checkpoint. Una intención sin resultado exitoso es un posible efecto incierto: no es una transacción distribuida ni un rollback. Los fallos y cancelaciones quedan en review; si una caída deja running, la próxima apertura con lock exclusivo lo cambia a review e interrupted.
+
+Solo se confirma historial del modelo cuando el turno completa. Los fragmentos y resultados parciales se conservan para inspección local, no se vuelven a enviar automáticamente. Después de revisar manualmente los efectos, el usuario escribe una nueva instrucción; no hay reanudación a mitad de un stream ni replay de tool calls. Las aprobaciones históricas nunca habilitan operaciones nuevas. Se reconstruye el contexto del host.
+
+## TUI
+
+- Abrir Gear, elegir mismo perfil/modelo y enviar `/sessions`: flechas y Enter restauran, Esc vuelve. `/resume ID` permite selección directa.
+- `/new` inicia otra sesión, creada al primer prompt. Cambiar/desactivar workspace separa el historial; el anterior se mantiene local.
+- `/session` inspecciona el último turno (incluye efectos inciertos y fragmentos acotados). `/review` registra aceptación explícita de revisión; no autoriza acciones ni reenvía un prompt.
+- Al restaurar una sesión de proyecto, habilitar la raíz original con `/workspace RUTA`; shell queda desactivado. Si no existe la raíz, iniciar una sesión nueva en otra carpeta. No se restauran permisos automáticamente.
+- `/session doctor` ejecuta quick_check. `/delete ID confirm` elimina una sesión y sus eventos, no revierte archivos ni garantiza borrado físico irrecuperable del disco.
+- Límites iniciales: 200 sesiones, 4 MiB de historial confirmado y 32 MiB de payloads de journal por sesión; no se purga automáticamente. Crear otra sesión o eliminar una innecesaria al alcanzar límites. El registro de deltas es síncrono al motor; medir su impacto en H11/H14. Las consultas de navegación usan timeout de 3 s y pueden bloquear brevemente la TUI.
+
+## Aceptación manual
+
+1. Abrir simulador, habilitar workspace de prueba, enviar `tool: write_file {"path":"demo.txt","content":"hola"}`, aprobar. Salir, reabrir Gear, elegir mismo perfil, seleccionar sesión. Verificar historial y que no se vuelve a ejecutar la escritura.
+2. Confirmar que shell está desactivado y que un prompt no se envía hasta habilitar la raíz original. Cambiar de proyecto y verificar separación de sesiones.
+3. Cancelar durante una aprobación y revisar el estado. Reabrir y verificar que no se creó el archivo. Simular interrupción mientras un comando controlado se ejecuta: revisar diagnóstico y efectos antes de `/review`. No repetir automáticamente.
+4. Abrir otra instancia simultánea: comprobar error de almacén ocupado. Ejecutar `/session doctor` y eliminar una sesión de prueba.
+5. Repetir con API key y plan elegibles y los tres sistemas. Registrar perfil/modelo, resultado y fallos sin secretos. Los tests automatizados no sustituyen estas pruebas reales.
+
+YTK permanece opcional y externo. El ID externo de sesión es un espacio reservado para H8; no se conecta ni se comparte SQLite en H3.

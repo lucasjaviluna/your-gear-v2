@@ -65,7 +65,7 @@ type chat struct {
 	cancelling    bool
 	approval      *agent.Approval
 	activeTool    string
-	store         *session.Store
+	store         session.SessionStore
 	saved         session.Session
 	picker        bool
 	choices       []session.Session
@@ -205,7 +205,7 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case agent.TurnCompleted:
 			m.retryPrompt = ""
-			if m.cancelling {
+			if m.cancelling && m.store == nil {
 				m.endTurn("Cancelado")
 				return m, nil
 			}

@@ -18,7 +18,7 @@ En la pantalla inicial, usá las flechas y **Enter** para elegir el simulador o 
 - Si una respuesta falla, **Ctrl+R** reintenta el mensaje explícitamente.
 - Usá **Re Pág** y **Av Pág** para recorrer el historial. Salí con **Ctrl+C**.
 
-El proveedor simulado funciona sin credenciales y sin llamadas de red. El historial se mantiene en memoria durante la ejecución. Para consultar la ayuda sin abrir la TUI, usá `go run ./cmd/gear --help`.
+El proveedor simulado funciona sin credenciales y sin llamadas de red. El historial de conversación se guarda en SQLite local (H3). Para consultar la ayuda sin abrir la TUI, usá `go run ./cmd/gear --help`.
 
 Si Git Bash con mintty muestra «requiere una terminal interactiva», compilá el binario y ejecutalo con `winpty`:
 
@@ -77,6 +77,12 @@ El simulador admite `tool: NOMBRE JSON`, por ejemplo `tool: read_file {"path":"R
 
 Gear informa al modelo la plataforma, arquitectura, raíz lógica, permisos y nombres de ejecutables detectados cuando habilitás shell, sin enviar PATH ni rutas absolutas como parte de ese contexto. Consultá [herramientas y seguridad](docs/tools-security.md) para límites, alcance y aceptación manual.
 
+## Sesiones persistentes (H3)
+
+Dentro de una conversación, enviá `/sessions` para seleccionar una sesión del perfil/modelo actual. `/new` comienza otra, `/session` muestra el último turno, `/review` confirma que revisaste una interrupción y `/session doctor` comprueba SQLite. Al restaurar, volvé a habilitar el workspace original y shell si los necesitás. No se reejecutan operaciones anteriores.
+
+El almacén está fuera del proyecto en el directorio de configuración del usuario, bajo `your-gear/session-store/sessions.sqlite`. No depende de YTK. Contiene conversaciones y resultados potencialmente sensibles, sin cifrado de aplicación. Consultá [sesiones](docs/sessions.md) para límites, recuperación y eliminación.
+
 ## Dirección
 
 - Go, CLI y TUI nativas; UX desde el primer incremento.
@@ -94,6 +100,7 @@ Gear informa al modelo la plataforma, arquitectura, raíz lógica, permisos y no
 | [Autenticación y proveedores](docs/providers-auth.md) | Modalidades, seguridad y validaciones |
 | [Experiencia de usuario](docs/ux.md) | Onboarding, TUI, errores y accesibilidad |
 | [Roadmap](docs/roadmap.md) | Hitos 0, 0.5 y 1–14, entregables, criterios y dependencias |
+| [Sesiones](docs/sessions.md) | Persistencia, recuperación, privacidad y aceptación H3 |
 | [Herramientas y seguridad](docs/tools-security.md) | Workspace, permisos, límites y pruebas H2 |
 | [Calidad y evaluación](docs/quality.md) | Pruebas, seguridad, métricas y releases |
 | [Decisiones](docs/decisions/0001-foundations.md) | Fundamentos aceptados y propuestas abiertas |

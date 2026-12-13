@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están mergeados. H2.A–C tienen implementación propuesta con contexto de entorno; la revisión final de CI y aceptación manual siguen pendientes. H3–H14 pendientes de implementación.
+Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están mergeados. H2.A–C están mergeados con contexto de entorno. H3.A–C tienen implementación propuesta; CI y aceptación manual pendientes. H4–H14 pendientes de implementación.
 
 ## Hitos e incrementos
 
@@ -81,3 +81,7 @@ Decisión aceptada: [ADR 0002](decisions/0002-session-persistence.md). SQLite pr
 - **H3.C:** selector de sesiones y reanudación TUI, detección de turnos interrumpidos, validación del workspace/perfil/modelo, diagnóstico y recuperación explícita. Referencia externa opcional y nullable para H8, sin cliente YTK ni lectura de su base en H3. Reconstruir contexto operativo del host al reanudar; permisos desactivados hasta autorización explícita. Tests de reinicio, aislamiento entre sesiones y recuperación de efectos inciertos.
 
 La implementación de `MemoryConnector` y la asociación efectiva de sesiones YTK quedan en H8, con su DB independiente y acceso por contratos públicos MCP/CLI. H4 amplía contexto con instrucciones de proyecto, presupuesto y compactación sin duplicar contexto transitorio.
+
+## Evidencia H3
+
+Implementación propuesta de SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. CI y prueba interactiva real pendientes. Ver [sesiones](sessions.md). Próximo hito de desarrollo: H4, una vez revisado H3.
