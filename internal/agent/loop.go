@@ -90,20 +90,31 @@ func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Mess
 		run, cancel := context.WithTimeout(ctx, limits.Timeout)
 		defer cancel()
 		var sequence uint64
+		terminalRecorded, recordFailed := false, false
+		defer func() {
+			if record != nil && !terminalRecorded && !recordFailed {
+				_ = record(Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled})
+			}
+		}()
 		emit := func(event Event) bool {
 			event.Turn, event.Sequence = id, sequence+1
 			if record != nil {
 				if err := record(event); err != nil {
+					recordFailed = true
 					select {
 					case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnFailed, Err: errors.New("falló la persistencia; revisá la sesión antes de continuar")}:
 					case <-ctx.Done():
 					}
 					return false
 				}
+				sequence++
+				terminalRecorded = event.Kind == TurnCompleted || event.Kind == TurnFailed || event.Kind == TurnCancelled
 			}
 			select {
 			case out <- event:
-				sequence++
+				if record == nil {
+					sequence++
+				}
 				return true
 			case <-ctx.Done():
 				return false
@@ -113,7 +124,8 @@ func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Mess
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 				event := Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled}
 				if record != nil {
-					_ = record(event) // failure leaves running state for restart recovery
+					recordFailed = record(event) != nil // failure leaves running state for restart recovery
+					terminalRecorded = !recordFailed
 				}
 				select {
 				case out <- event:

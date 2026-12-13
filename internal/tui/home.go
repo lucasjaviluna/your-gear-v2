@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/lucasjaviluna/your-gear-v2/internal/auth"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
+	"github.com/lucasjaviluna/your-gear-v2/internal/session"
 )
 
 type HomeActions struct {
@@ -27,10 +29,15 @@ type HomeActions struct {
 func RunHome(ctx context.Context, actions HomeActions, input io.Reader, output io.Writer) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	m := &home{ctx: ctx, actions: actions, width: 80, height: 24}
+	store, err := session.OpenUser(ctx)
+	if err != nil {
+		return fmt.Errorf("no se pudo abrir la persistencia local: %w", err)
+	}
+	defer store.Close()
+	m := &home{ctx: ctx, actions: actions, width: 80, height: 24, store: store}
 	program := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output))
 	m.send = program.Send
-	_, err := program.Run()
+	_, err = program.Run()
 	return err
 }
 
@@ -78,6 +85,7 @@ type home struct {
 	op            uint64
 	cancel        context.CancelFunc
 	chat          *chat
+	store         *session.Store
 }
 
 func (m *home) Init() tea.Cmd { return m.refresh() }
@@ -110,7 +118,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if m.chat != nil {
 		if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == "ctrl+b" {
-			if m.chat.workspaceTurn && m.chat.cancel != nil {
+			if (m.chat.workspaceTurn || m.chat.store != nil) && m.chat.cancel != nil {
 				m.chat.requestCancel()
 				return m, nil
 			}
@@ -215,6 +223,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *home) openChat(source provider.Streamer, identity string, usage bool) tea.Cmd {
 	m.chat = newChat(m.ctx, source)
+	m.chat.store = m.store
 	m.chat.identity, m.chat.reportUsage = identity, usage
 	m.chat.backToHome = true
 	m.chat.Update(tea.WindowSizeMsg{Width: m.width, Height: m.height})

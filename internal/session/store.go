@@ -3,6 +3,7 @@ package session
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
-	"github.com/google/uuid"
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	_ "modernc.org/sqlite"
 )
@@ -33,7 +33,7 @@ type Store struct {
 
 type Session struct {
 	ID, Scope, Workspace, Updated, State, ExternalID string
-	History                                        []agent.Message
+	History                                          []agent.Message
 }
 
 type Entry struct {
@@ -86,6 +86,11 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	path := filepath.Join(dir, "sessions.sqlite")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
+		lock.Close()
+		return nil, err
+	}
+	if err := f.Chmod(0600); err != nil {
+		f.Close()
 		lock.Close()
 		return nil, err
 	}
@@ -167,7 +172,7 @@ func (s *Store) initialize(ctx context.Context) error {
 func now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z") }
 
 func (s *Store) Create(ctx context.Context, scope, workspace string) (Session, error) {
-	row := Session{ID: uuid.NewString(), Scope: scope, Workspace: workspace, Updated: now(), State: "ready"}
+	row := Session{ID: rand.Text(), Scope: scope, Workspace: workspace, Updated: now(), State: "ready"}
 	res, err := s.db.ExecContext(ctx, "INSERT INTO sessions(id,scope,workspace,updated,state) SELECT ?,?,?,?,? WHERE (SELECT count(*) FROM sessions) < ?", row.ID, scope, workspace, row.Updated, row.State, maxSessions)
 	if err != nil {
 		return Session{}, err
@@ -235,7 +240,7 @@ func (s *Store) Begin(ctx context.Context, item Session, prompt string) (*Journa
 	if err := changed(res); err != nil {
 		return nil, err
 	}
-	id := uuid.NewString()
+	id := rand.Text()
 	if _, err := tx.ExecContext(ctx, "INSERT INTO turns(id,session_id,started,status,prompt) VALUES(?,?,?,'running',?)", id, item.ID, now(), prompt); err != nil {
 		return nil, err
 	}
@@ -361,7 +366,9 @@ func (s *Store) Inspect(ctx context.Context, item Session) (string, error) {
 			pending[e.Call.ID] = e.Call.Name
 		}
 		if kind == string(agent.ToolCompleted) && e.Result != nil {
-			delete(pending, e.Result.CallID)
+			if !e.Result.Failed {
+				delete(pending, e.Result.CallID)
+			}
 		}
 		if e.Call != nil {
 			fmt.Fprintf(&out, "%s %s [%s] %s\n", kind, e.Call.Name, e.Call.ID, e.Decision)

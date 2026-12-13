@@ -16,14 +16,21 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
+	"github.com/lucasjaviluna/your-gear-v2/internal/session"
 	"github.com/lucasjaviluna/your-gear-v2/internal/tools"
 )
 
 func Run(ctx context.Context, source provider.Streamer, identity string, reportUsage bool, input io.Reader, output io.Writer) error {
+	store, err := session.OpenUser(ctx)
+	if err != nil {
+		return fmt.Errorf("no se pudo abrir la persistencia local: %w", err)
+	}
+	defer store.Close()
 	m := newChat(ctx, source)
+	m.store = store
 	m.identity = identity
 	m.reportUsage = reportUsage
-	_, err := tea.NewProgram(m,
+	_, err = tea.NewProgram(m,
 		tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output),
 	).Run()
 	return err
@@ -58,6 +65,12 @@ type chat struct {
 	cancelling    bool
 	approval      *agent.Approval
 	activeTool    string
+	store         *session.Store
+	saved         session.Session
+	picker        bool
+	choices       []session.Session
+	selection     int
+	resumePending bool
 }
 
 func newChat(ctx context.Context, source provider.Streamer) *chat {
@@ -92,6 +105,9 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.history.GotoBottom()
 		return m, nil
 	case tea.KeyPressMsg:
+		if m.picker {
+			return m, m.pick(msg)
+		}
 		if m.approval != nil {
 			switch msg.String() {
 			case "ctrl+y", "ctrl+n":
@@ -124,7 +140,7 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.help = true
 			return m, nil
 		case "ctrl+c":
-			if m.workspaceTurn && m.cancel != nil {
+			if (m.workspaceTurn || m.store != nil) && m.cancel != nil {
 				m.requestCancel()
 				return m, nil
 			}
@@ -175,7 +191,7 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		switch msg.Kind {
 		case agent.TurnFailed:
-			if !m.workspaceTurn {
+			if !m.workspaceTurn && m.store == nil {
 				m.retryPrompt = m.pending
 			}
 			if m.cancelling {
@@ -212,6 +228,11 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.updateHistory()
 				m.history.GotoBottom()
 			}
+		case agent.ToolDecision:
+			m.transcript.WriteString("[Decisión: " + safeTerminal(msg.Decision) + "]\n")
+			m.updateHistory()
+		case agent.ToolExecuting:
+			m.status = "Ejecutando operación aprobada…"
 		case agent.ToolCompleted:
 			m.status = "Generando…"
 			label := safeTerminal(m.activeTool)
@@ -238,9 +259,18 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.retryPrompt = ""
-	if m.localCommand(prompt) {
+	if m.sessionCommand(prompt) || m.localCommand(prompt) {
 		m.input.Reset()
 		return nil
+	}
+	var record agent.Recorder
+	if m.store != nil {
+		journal, err := m.beginSaved(prompt)
+		if err != nil {
+			m.status = safeTerminal(err.Error())
+			return nil
+		}
+		record = journal.Record
 	}
 	if m.transcript.Len() > 0 {
 		m.transcript.WriteString("\n\n")
@@ -273,7 +303,7 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 		instructions = tools.EnvironmentContext(m.shellEnabled)
 		limits.Rounds, limits.Calls = 12, 10
 	}
-	m.turn, m.events = agent.StartLoopWithContext(ctx, m.source, messages, registry, limits, required, instructions)
+	m.turn, m.events = agent.StartRecordedLoop(ctx, m.source, messages, registry, limits, required, instructions, record)
 	return nextEvent(m.events, m.turn)
 }
 
@@ -322,8 +352,11 @@ func (m *chat) updateHistory() {
 }
 
 func (m *chat) View() tea.View {
+	if m.picker {
+		return m.pickerView()
+	}
 	if m.help {
-		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\n/test-tool: diagnóstico del ciclo agéntico\n/workspace [ruta]: habilitar herramientas; /workspace off: desactivar\n/shell on|off: habilitar o deshabilitar comandos\nCtrl+Y/N: aprobar o rechazar operación pendiente\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
+		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\n/test-tool: diagnóstico del ciclo agéntico\n/sessions: seleccionar sesión guardada\n/new: nueva conversación\n/session: inspeccionar último turno\n/review: confirmar revisión de una interrupción\n/session doctor: verificar SQLite\n/delete ID confirm: eliminar sesión\n/workspace [ruta]: habilitar herramientas; /workspace off: desactivar\n/shell on|off: habilitar o deshabilitar comandos\nCtrl+Y/N: aprobar o rechazar operación pendiente\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
 		if m.backToHome {
 			help += "\nCtrl+B: volver a perfiles y cerrar esta conversación"
 		}
@@ -333,6 +366,9 @@ func (m *chat) View() tea.View {
 	}
 	title := lipgloss.NewStyle().Bold(true).Render(ansi.Truncate("Your Gear · "+m.identity, m.width, "…"))
 	status := m.status
+	if m.saved.ID != "" {
+		status += " · Sesión " + m.saved.ID[:min(8, len(m.saved.ID))]
+	}
 	if m.workspace != nil {
 		status += " · Workspace: " + safeTerminal(m.workspace.Path())
 		if m.shellEnabled {
@@ -371,6 +407,7 @@ func (m *chat) View() tea.View {
 func (m *chat) localCommand(prompt string) bool {
 	if prompt == "/workspace off" {
 		m.workspace, m.shellEnabled = nil, false
+		m.detachSaved()
 		m.messages = nil
 		m.status = "Workspace desactivado; contexto anterior descartado"
 		return true
@@ -390,8 +427,16 @@ func (m *chat) localCommand(prompt string) bool {
 			m.status = "Workspace inválido; elegí una carpeta existente"
 			return true
 		}
+		if m.resumePending && workspace.Path() != m.saved.Workspace {
+			m.status = "La sesión requiere el workspace original; usá /new para otro proyecto"
+			return true
+		}
+		if m.saved.ID == "" || m.saved.Workspace != workspace.Path() {
+			m.detachSaved()
+			m.messages = nil
+		}
+		m.resumePending = false
 		m.workspace, m.shellEnabled = workspace, false
-		m.messages = nil
 		m.status = "Workspace habilitado; archivos accesibles al modelo"
 		m.transcript.WriteString("\n[Workspace habilitado: " + safeTerminal(workspace.Path()) + "; shell desactivado]\n")
 		m.updateHistory()
@@ -413,7 +458,7 @@ func (m *chat) localCommand(prompt string) bool {
 }
 
 func (m *chat) requestCancel() {
-	if !m.workspaceTurn {
+	if !m.workspaceTurn && m.store == nil {
 		m.endTurn("Cancelado")
 		return
 	}
