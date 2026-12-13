@@ -74,6 +74,14 @@ func StartLoopWithOptions(ctx context.Context, source TextStreamer, messages []M
 // StartLoopWithContext prefixes fresh, trusted runtime instructions to every
 // provider request, without committing them to the conversation history.
 func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string) (TurnID, <-chan Event) {
+	return StartRecordedLoop(ctx, source, messages, tools, limits, requireTool, instructions, nil)
+}
+
+// Recorder is the synchronous durability boundary. A failed record stops the
+// loop before any subsequent tool execution. It must not retain live approvals.
+type Recorder func(Event) error
+
+func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event) {
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
@@ -84,6 +92,15 @@ func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []M
 		var sequence uint64
 		emit := func(event Event) bool {
 			event.Turn, event.Sequence = id, sequence+1
+			if record != nil {
+				if err := record(event); err != nil {
+					select {
+					case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnFailed, Err: errors.New("falló la persistencia; revisá la sesión antes de continuar")}:
+					case <-ctx.Done():
+					}
+					return false
+				}
+			}
 			select {
 			case out <- event:
 				sequence++
@@ -94,8 +111,12 @@ func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []M
 		}
 		stop := func(err error) {
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+				event := Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled}
+				if record != nil {
+					_ = record(event) // failure leaves running state for restart recovery
+				}
 				select {
-				case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled}:
+				case out <- event:
 				default:
 				}
 				return
@@ -288,7 +309,23 @@ func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []M
 								stop(run.Err())
 								return
 							case allowed := <-approval.decision:
+								decision := "denied"
+								if allowed {
+									decision = "approved"
+								}
+								if record != nil && !emit(Event{Kind: ToolDecision, Call: &call, Decision: decision}) {
+									return
+								}
 								if allowed && run.Err() == nil {
+									// Commit intent before the external side effect, even
+									// if the UI has already consumed the approval.
+									if record != nil && !emit(Event{Kind: ToolExecuting, Call: &call}) {
+										return
+									}
+									if run.Err() != nil {
+										stop(run.Err())
+										return
+									}
 									output, err = prepared.Run(run)
 								} else {
 									output, err = "Operación rechazada por el usuario; no ejecutada.", errors.New("rechazada")
