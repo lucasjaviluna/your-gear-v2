@@ -25,7 +25,6 @@ func Run(ctx context.Context, source provider.Streamer, identity string, reportU
 	if err != nil {
 		return fmt.Errorf("no se pudo abrir la persistencia local: %w", err)
 	}
-	defer store.Close()
 	m := newChat(ctx, source)
 	m.store = store
 	m.identity = identity
@@ -33,7 +32,7 @@ func Run(ctx context.Context, source provider.Streamer, identity string, reportU
 	_, err = tea.NewProgram(m,
 		tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output),
 	).Run()
-	return err
+	return closeAfterRun(m, store, err)
 }
 
 type chat struct {
@@ -59,6 +58,7 @@ type chat struct {
 	turn          agent.TurnID
 	cancel        context.CancelFunc
 	events        <-chan agent.Event
+	completion    *agent.Completion
 	workspace     *tools.Workspace
 	shellEnabled  bool
 	workspaceTurn bool
@@ -194,7 +194,7 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !m.workspaceTurn && m.store == nil {
 				m.retryPrompt = m.pending
 			}
-			if m.cancelling {
+			if m.cancelling && msg.Err != agent.ErrCheckpoint {
 				m.endTurn("Cancelado")
 			} else {
 				m.endTurn("Error del proveedor: " + msg.Err.Error())
@@ -250,7 +250,7 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.transcript.WriteString(text)
 			m.updateHistory()
 		}
-		return m, nextEvent(m.events, m.turn)
+		return m, nextEvent(m.events, m.turn, m.completion)
 	}
 	var cmd tea.Cmd
 	m.input, cmd = m.input.Update(msg)
@@ -303,8 +303,8 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 		instructions = tools.EnvironmentContext(m.shellEnabled)
 		limits.Rounds, limits.Calls = 12, 10
 	}
-	m.turn, m.events = agent.StartRecordedLoop(ctx, m.source, messages, registry, limits, required, instructions, record)
-	return nextEvent(m.events, m.turn)
+	m.turn, m.events, m.completion = agent.StartManagedLoop(ctx, m.source, messages, registry, limits, required, instructions, record)
+	return nextEvent(m.events, m.turn, m.completion)
 }
 
 func (m *chat) endTurn(status string) {
@@ -333,11 +333,21 @@ func (m *chat) endTurn(status string) {
 	}
 }
 
-func nextEvent(events <-chan agent.Event, turn agent.TurnID) tea.Cmd {
+func nextEvent(events <-chan agent.Event, turn agent.TurnID, completion *agent.Completion) tea.Cmd {
 	return func() tea.Msg {
 		event, open := <-events
 		if !open {
-			return agent.Event{Turn: turn, Kind: agent.TurnCancelled}
+			event = agent.Event{Turn: turn, Kind: agent.TurnCancelled}
+		}
+		switch event.Kind {
+		case agent.TurnCompleted, agent.TurnCancelled, agent.TurnFailed:
+			// Terminal UI events must not clear the active turn until the
+			// worker has completed its durable finalization.
+			if completion != nil {
+				if err := completion.Wait(context.Background()); err != nil {
+					return agent.Event{Turn: turn, Kind: agent.TurnFailed, Err: err}
+				}
+			}
 		}
 		return event
 	}

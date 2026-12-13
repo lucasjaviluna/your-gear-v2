@@ -85,3 +85,5 @@ La implementación de `MemoryConnector` y la asociación efectiva de sesiones YT
 ## Evidencia H3
 
 Implementación propuesta de SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. CI y prueba interactiva real pendientes. Ver [sesiones](sessions.md). Próximo hito de desarrollo: H4, una vez revisado H3.
+
+H3.C incluye cierre ordenado: espera explícita de finalización del runtime y checkpoint antes de cerrar SQLite; cancelación por teclado y señales del proceso; fallback acotado ante worker no cooperativo y recuperación por checkpoints. Pruebas de cierre agregadas; aceptación manual pendiente.

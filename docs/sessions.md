@@ -30,3 +30,11 @@ Solo se confirma historial del modelo cuando el turno completa. Los fragmentos y
 5. Repetir con API key y plan elegibles y los tres sistemas. Registrar perfil/modelo, resultado y fallos sin secretos. Los tests automatizados no sustituyen estas pruebas reales.
 
 YTK permanece opcional y externo. El ID externo de sesión es un espacio reservado para H8; no se conecta ni se comparte SQLite en H3.
+
+## Cierre ordenado (H3)
+
+Esc cancela el turno y mantiene abierta la TUI. Ctrl+C con turno activo solicita cancelación; una vez finalizado, Ctrl+C sale. Ctrl+B cancela antes de volver a perfiles. Las señales externas SIGINT y SIGTERM cancelan el contexto del proceso (en Windows, las señales que el SO entrega a Go; no equivale a capturar todos los cierres de consola).
+
+El runtime expone una señal de finalización independiente de los eventos visuales: se libera después del último checkpoint y de la limpieza del worker. Tanto el modo directo como el menú de perfiles esperan esta señal, incluso si Bubble Tea termina y ya no consume eventos. Se usa un contexto independiente para registrar la cancelación y un límite de 10 s para esperar el cierre. SQLite y su lock se cierran solo después de confirmar que el motor terminó; si falla el checkpoint se devuelve un error explícito. Si se agota el plazo, se informa cierre no confirmado y se mantiene el lock hasta que el proceso termine; al reiniciar se recupera el último checkpoint y se inspecciona la sesión. No se promete rollback ni captura de SIGKILL, pérdida de energía o terminación forzada. Los comandos conservan las limitaciones de cancelación del sistema operativo descritas en [seguridad](tools-security.md).
+
+Pruebas manuales adicionales: cancelar una respuesta y una aprobación pendiente con Esc y Ctrl+C; volver a perfiles con Ctrl+B; cerrar mediante SIGINT/SIGTERM externo en un entorno de prueba; reabrir y verificar el estado y que no se repitieron efectos. Si el sistema termina el proceso sin permitir cleanup, comprobar recuperación de running a review.

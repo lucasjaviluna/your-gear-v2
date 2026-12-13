@@ -33,12 +33,15 @@ func RunHome(ctx context.Context, actions HomeActions, input io.Reader, output i
 	if err != nil {
 		return fmt.Errorf("no se pudo abrir la persistencia local: %w", err)
 	}
-	defer store.Close()
 	m := &home{ctx: ctx, actions: actions, width: 80, height: 24, store: store}
 	program := tea.NewProgram(m, tea.WithContext(ctx), tea.WithInput(input), tea.WithOutput(output))
 	m.send = program.Send
 	_, err = program.Run()
-	return err
+	cancel()
+	if m.cancel != nil {
+		m.cancel()
+	}
+	return closeAfterRun(m.chat, store, err)
 }
 
 type homePage uint8

@@ -82,27 +82,43 @@ func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []M
 type Recorder func(Event) error
 
 func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event) {
+	id, events, _ := StartManagedLoop(ctx, source, messages, tools, limits, requireTool, instructions, record)
+	return id, events
+}
+
+// StartManagedLoop exposes completion independently of event delivery. The
+// caller may stop consuming UI events and still wait for the last checkpoint.
+func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event, *Completion) {
+	completion := &Completion{done: make(chan struct{})}
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
 	go func() {
+		defer close(completion.done)
 		defer close(out)
 		run, cancel := context.WithTimeout(ctx, limits.Timeout)
 		defer cancel()
 		var sequence uint64
 		terminalRecorded, recordFailed := false, false
+		persist := func(event Event) error {
+			if err := record(event); err != nil {
+				completion.err = ErrCheckpoint
+				return err
+			}
+			return nil
+		}
 		defer func() {
 			if record != nil && !terminalRecorded && !recordFailed {
-				_ = record(Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled})
+				_ = persist(Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled})
 			}
 		}()
 		emit := func(event Event) bool {
 			event.Turn, event.Sequence = id, sequence+1
 			if record != nil {
-				if err := record(event); err != nil {
+				if err := persist(event); err != nil {
 					recordFailed = true
 					select {
-					case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnFailed, Err: errors.New("falló la persistencia; revisá la sesión antes de continuar")}:
+					case out <- Event{Turn: id, Sequence: sequence + 1, Kind: TurnFailed, Err: ErrCheckpoint}:
 					case <-ctx.Done():
 					}
 					return false
@@ -124,7 +140,7 @@ func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Mess
 			if ctx.Err() != nil || errors.Is(err, context.Canceled) {
 				event := Event{Turn: id, Sequence: sequence + 1, Kind: TurnCancelled}
 				if record != nil {
-					recordFailed = record(event) != nil // failure leaves running state for restart recovery
+					recordFailed = persist(event) != nil // failure leaves running state for restart recovery
 					terminalRecorded = !recordFailed
 				}
 				select {
@@ -363,5 +379,5 @@ func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Mess
 		}
 		stop(errors.New("límite de rondas alcanzado"))
 	}()
-	return id, out
+	return id, out, completion
 }

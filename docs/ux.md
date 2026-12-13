@@ -56,3 +56,5 @@ Navegación por teclado; adaptación a tamaño de terminal y colores reducidos; 
 H3: el selector y la reanudación de sesiones usan SQLite propia de YG2 incluso sin YTK instalado. El usuario debe volver a habilitar capacidades de workspace y shell al reanudar; no se restauran aprobaciones antiguas. El contexto de entorno se vuelve a generar en cada turno activo de workspace.
 
 H3 incorpora `/sessions` con selector por flechas y Enter; `/new`, `/session`, `/review`, `/session doctor`, `/resume ID` y `/delete ID confirm`. El selector filtra por identidad del perfil/modelo actual. Restaurar no activa herramientas ni shell; el usuario debe confirmar el workspace original. Si hay un turno parcial se muestra diagnóstico y se solicita revisión antes de un nuevo prompt. Ctrl+R queda deshabilitado para turnos persistidos fallidos: usar revisión y una nueva instrucción explícita.
+
+Esc cancela el turno persistido; Ctrl+C y Ctrl+B solicitan primero cancelación y solo permiten salir o volver a perfiles tras finalizar. Las señales externas disparan cierre ordenado con espera acotada y recuperación posterior si no se confirma el cierre. No se restaura una aprobación cancelada.
