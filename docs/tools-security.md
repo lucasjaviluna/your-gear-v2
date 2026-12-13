@@ -45,3 +45,7 @@ Usar una carpeta de prueba con archivos no sensibles. Desde la TUI:
 7. Repetir en Windows, Linux y macOS y con perfil API key y plan ChatGPT autorizados. Registrar modelo, modalidad, errores y resultados; no incluir secretos.
 
 Tests unitarios y de integración agregados; CI y pruebas reales pendientes.
+
+## Contexto para seleccionar comandos
+
+Cada turno de workspace comunica al modelo el SO, arquitectura, raíz lógica (cwd de comandos), formato de rutas, capacidades actuales y recomendaciones de sintaxis. Con shell habilitado, se añade un inventario acotado de nombres detectados por `exec.LookPath` (sin ejecutar programas; wrappers .cmd/.bat identificados en Windows). Con shell deshabilitado no se realiza ese inventario. No se transmiten las rutas absolutas, valores de variables, PATH, usuario ni hostname en este contexto. El inventario no garantiza ejecución exitosa, no es una lista de autorización y no habilita permisos. El contexto se antepone a cada ronda y no se conserva en el historial. Las herramientas/resultados pueden revelar información adicional según el uso autorizado.

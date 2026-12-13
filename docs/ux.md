@@ -52,3 +52,5 @@ Navegación por teclado; adaptación a tamaño de terminal y colores reducidos; 
 ## H2: workspace y aprobación
 
 `/workspace [ruta]` habilita herramientas y muestra la raíz seleccionada; `/workspace off` las desactiva y descarta contexto. Shell requiere `/shell on`. La TUI presenta el diff o el ejecutable y sus argumentos, espera Ctrl+Y/N y permite recorrer el preview con Re/Av Pág. Esc cancela; no se reintentan turnos de workspace con Ctrl+R. La aprobación no se deduce de un prompt ni se conserva para llamadas siguientes. Cancelar o rechazar no revierte efectos ya aprobados. Consultar [pruebas de uso](tools-security.md#aceptación-manual).
+
+H3: el selector y la reanudación de sesiones usan SQLite propia de YG2 incluso sin YTK instalado. El usuario debe volver a habilitar capacidades de workspace y shell al reanudar; no se restauran aprobaciones antiguas. El contexto de entorno se vuelve a generar en cada turno activo de workspace.

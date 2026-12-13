@@ -216,3 +216,15 @@ func TestWorkspaceApprovalFromTUI(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkspaceContextDoesNotPersist(t *testing.T) {
+	m := newChat(t.Context(), provider.Fake{})
+	m.startTurn("/workspace " + t.TempDir())
+	next := m.startTurn("hola")
+	for i := 0; next != nil && i < 20; i++ {
+		_, next = m.Update(next())
+	}
+	if m.status != "Completado" || len(m.messages) != 2 || m.messages[0].Text != "hola" {
+		t.Fatalf("runtime context changed history: %+v", m.messages)
+	}
+}

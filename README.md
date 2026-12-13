@@ -75,7 +75,7 @@ Ejecutá `gear` desde tu proyecto y elegí un perfil real o el simulador. Dentro
 
 El simulador admite `tool: NOMBRE JSON`, por ejemplo `tool: read_file {"path":"README.md"}`. Los perfiles reales utilizan lenguaje natural. No se reintentan automáticamente turnos con herramientas de workspace; cancelar no revierte cambios aprobados.
 
-Consultá [herramientas y seguridad](docs/tools-security.md) para límites, alcance y aceptación manual.
+Gear informa al modelo la plataforma, arquitectura, raíz lógica, permisos y nombres de ejecutables detectados cuando habilitás shell, sin enviar PATH ni rutas absolutas como parte de ese contexto. Consultá [herramientas y seguridad](docs/tools-security.md) para límites, alcance y aceptación manual.
 
 ## Dirección
 
