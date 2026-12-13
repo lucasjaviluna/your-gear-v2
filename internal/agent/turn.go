@@ -37,6 +37,7 @@ type Event struct {
 	Call     *ToolCall
 	Result   *ToolResult
 	Err      error
+	History  []Message
 }
 
 // TextEvent is the input from the existing text transports. Closing the stream
@@ -44,6 +45,7 @@ type Event struct {
 type TextEvent struct {
 	Text  string
 	Usage *Usage
+	Calls []ToolCall
 	Err   error
 }
 

@@ -71,7 +71,7 @@ No repetir efectos de escritura/shell automáticamente tras un resultado ambiguo
 
 Eventos mínimos: turn.started, model.delta, tool.requested, tool.approval, tool.completed, usage.updated, turn.completed/failed/cancelled. IDs correlacionados, orden por sesión, sin secretos. Las interfaces se introducen cuando existe un consumidor real.
 
-H1.A introduce `internal/agent` como contrato interno. La TUI consume sus eventos de turno para la conversación de texto. Cada evento lleva un ID de turno único dentro del proceso y una secuencia dentro del turno. Un fallo o una cancelación no incorpora el turno parcial al contexto del proveedor. El historial estructurado valida que cada resultado de herramienta se refiera a una llamada pendiente y que cada llamada obtenga un solo resultado. El transporte de texto rechaza esos mensajes hasta que H1.B incorpore el flujo de herramientas.
+H1.A introduce `internal/agent` como contrato interno. La TUI consume sus eventos de turno para la conversación de texto. Cada evento lleva un ID de turno único dentro del proceso y una secuencia dentro del turno. Un fallo o una cancelación no incorpora el turno parcial al contexto del proveedor. El historial estructurado valida que cada resultado de herramienta se refiera a una llamada pendiente y que cada llamada obtenga un solo resultado. H1.B–C incorporan streaming de herramientas, registro explícito y validación de la tanda completa antes de ejecutar. La TUI adopta el historial estructurado solo al completar el turno. El proveedor normaliza llamadas completas de Responses y serializa resultados por ID.
 
 ## Layout objetivo
 ```text
@@ -84,3 +84,7 @@ go.mod
 go.sum
 ```
 Crear paquetes de forma incremental, no scaffolding vacío. Evitar dependencias cíclicas: runtime depende de contratos, adaptadores de infraestructura los implementan, composición en cmd. La TUI nunca llama al proveedor directamente.
+
+## H1: límites
+
+Cuatro rondas, cuatro llamadas, cinco minutos, 256 KiB de texto y 100.000 tokens reportados por turno. El límite de tokens se evalúa con uso real después de cada solicitud y no garantiza un tope de facturación; el uso incompleto no se presenta como total conocido. El único ejecutor de H1 es `gear_test`, sin efectos externos y habilitado con `/test-tool`. H2 introduce permisos y herramientas reales. Los modelos que requieren elementos de razonamiento opacos entre llamadas necesitan validación adicional del transporte.

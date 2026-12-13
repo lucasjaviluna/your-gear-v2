@@ -2,12 +2,15 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
 
+	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/option"
+	"github.com/openai/openai-go/v4/packages/param"
 	"github.com/openai/openai-go/v4/responses"
 	"github.com/openai/openai-go/v4/shared"
 )
@@ -60,12 +63,16 @@ func (p *OpenAI) Validate(ctx context.Context) error {
 }
 
 func (p *OpenAI) Stream(ctx context.Context, messages []Message) <-chan Event {
+	return p.StreamTools(ctx, messages, nil, false)
+}
+
+func (p *OpenAI) StreamTools(ctx context.Context, messages []Message, tools []agent.ToolSpec, required bool) <-chan Event {
 	out := make(chan Event)
 	go func() {
 		defer close(out)
 		requestCtx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 		defer cancel()
-		p.stream(requestCtx, messages, func(event Event) bool {
+		p.streamTools(requestCtx, messages, tools, required, func(event Event) bool {
 			select {
 			case out <- event:
 				return true
@@ -77,11 +84,31 @@ func (p *OpenAI) Stream(ctx context.Context, messages []Message) <-chan Event {
 	return out
 }
 
-func (p *OpenAI) stream(ctx context.Context, messages []Message, emit func(Event) bool) {
+func (p *OpenAI) streamTools(ctx context.Context, messages []Message, tools []agent.ToolSpec, required bool, emit func(Event) bool) {
 	fail := func(err error) { emit(Event{Err: err}) }
 	input := make(responses.ResponseInputParam, 0, len(messages))
 	for _, msg := range messages {
-		input = append(input, responses.ResponseInputItemParamOfMessage(msg.Text, responses.EasyInputMessageRole(msg.Role)))
+		if msg.Role == agent.Tool {
+			if msg.Result == nil {
+				fail(errors.New("resultado de herramienta inválido"))
+				return
+			}
+			result := responses.ResponseInputItemParamOfFunctionCallOutput(msg.Result.Output)
+			result.OfFunctionCallOutput.CallID = openai.String(msg.Result.CallID)
+			input = append(input, result)
+			continue
+		}
+		if msg.Text != "" {
+			input = append(input, responses.ResponseInputItemParamOfMessage(msg.Text, responses.EasyInputMessageRole(msg.Role)))
+		}
+		for _, call := range msg.Calls {
+			raw, err := json.Marshal(map[string]string{"type": "function_call", "call_id": call.ID, "name": call.Name, "arguments": string(call.Arguments)})
+			if err != nil {
+				fail(errors.New("no se pudo codificar la llamada"))
+				return
+			}
+			input = append(input, param.Override[responses.ResponseInputItemUnionParam](json.RawMessage(raw)))
+		}
 	}
 	params := responses.ResponseNewParams{
 		Model: shared.ResponsesModel(p.model),
@@ -90,6 +117,18 @@ func (p *OpenAI) stream(ctx context.Context, messages []Message, emit func(Event
 	}
 	if !p.plan {
 		params.MaxOutputTokens = openai.Int(4096)
+	}
+	if len(tools) != 0 {
+		params.ParallelToolCalls = openai.Bool(false)
+		for _, tool := range tools {
+			params.Tools = append(params.Tools, responses.ToolUnionParam{OfFunction: &responses.FunctionToolParam{
+				Name: tool.Name, Description: openai.String(tool.Description), Strict: openai.Bool(true),
+				Parameters: tool.Parameters,
+			}})
+		}
+		if required {
+			params.ToolChoice = responses.ResponseNewParamsToolChoiceUnion{OfToolChoiceMode: param.NewOpt(responses.ToolChoiceOptionsRequired)}
+		}
 	}
 	var options []option.RequestOption
 	if p.plan {
@@ -120,6 +159,30 @@ func (p *OpenAI) stream(ctx context.Context, messages []Message, emit func(Event
 			}
 			if event.Type == "response.incomplete" {
 				fail(errors.New("OpenAI devolvió una respuesta incompleta. Revisá el límite de salida o probá un mensaje más corto"))
+				return
+			}
+			var calls []agent.ToolCall
+			for _, item := range event.Response.Output {
+				if item.Type != "function_call" {
+					continue
+				}
+				var call struct {
+					Name      string `json:"name"`
+					CallID    string `json:"call_id"`
+					Arguments string `json:"arguments"`
+				}
+				if json.Unmarshal([]byte(item.RawJSON()), &call) != nil || call.Name == "" || call.CallID == "" || !json.Valid([]byte(call.Arguments)) {
+					fail(errors.New("OpenAI devolvió una llamada de herramienta inválida"))
+					return
+				}
+				calls = append(calls, agent.ToolCall{ID: call.CallID, Name: call.Name, Arguments: json.RawMessage(call.Arguments)})
+			}
+			if len(calls) != 0 {
+				if len(tools) == 0 {
+					fail(errors.New("OpenAI solicitó herramientas no habilitadas"))
+					return
+				}
+				emit(Event{Calls: calls})
 			} else if !textReceived {
 				fail(errors.New("OpenAI completó el turno sin devolver texto"))
 			}

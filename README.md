@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0.A–C, el spike de H0.D y la TUI de H0.5 están implementados. Queda pendiente completar la aceptación manual de H0.D y H0.5.
+**Estado:** H0.A–C, el spike de H0.D, la TUI de H0.5 y el motor H1 están implementados. La aceptación formal sigue pendiente de CI y pruebas manuales.
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
@@ -54,6 +54,11 @@ Elegí la cuenta y el workspace en el navegador y concedé el permiso de uso del
 Si preferís abrir el navegador vos, agregá `--no-browser` al login. Si falta el permiso del plan, usá `gear login --profile personal --consent`. `gear logout --profile personal` cierra la sesión y conserva el registro de esa cuenta para reconectarla.
 
 ## Probar la llamada a una herramienta
+
+Desde la TUI, enviá `/test-tool`. El motor habilita solo `gear_test`, muestra la solicitud y su resultado correlacionado y vuelve a consultar al modelo. El simulador no usa red; los perfiles reales consumen la modalidad seleccionada. Las conversaciones normales no ofrecen herramientas. Archivos y shell pertenecen a H2.
+
+Cada turno tiene un máximo de cuatro solicitudes de modelo, cuatro llamadas, cinco minutos, 256 KiB de texto y 100.000 tokens reportados. El último límite se comprueba después de recibir el uso, no es un tope de facturación. Esc cancela el turno; los fallos no se reintentan automáticamente.
+
 
 Con un perfil configurado, ejecutá `gear test-tool --profile trabajo` para API key, o `gear test-tool --profile personal --model MODELO` para ChatGPT. La prueba hace dos solicitudes con streaming y usa consumo de la modalidad seleccionada. Solicita una única función inocua que devuelve `GEAR_TEST_OK`, envía ese resultado asociado a la llamada y muestra la respuesta final. El mensaje «Prueba de herramienta completada» confirma que ambas respuestas terminaron; verificá también el resultado mostrado. Para API key se admite `--ephemeral`. Esta prueba aislada no habilita herramientas en la conversación normal.
 
