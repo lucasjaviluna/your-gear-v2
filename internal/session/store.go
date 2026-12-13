@@ -37,6 +37,9 @@ type SessionStore interface {
 	Delete(context.Context, Session) error
 	Inspect(context.Context, Session) (string, error)
 	Diagnostic(context.Context) error
+	PendingCount(context.Context) (int, error)
+	Recovery(context.Context, Session) (RecoveryContext, error)
+	Archive(context.Context, Session, bool) error
 }
 
 type TurnJournal interface {
@@ -50,6 +53,7 @@ type Store struct {
 
 type Session struct {
 	ID, Scope, Workspace, Updated, State, ExternalID string
+	LastStatus, LastPrompt                           string
 	History                                          []agent.Message
 }
 
@@ -201,7 +205,7 @@ func (s *Store) Create(ctx context.Context, scope, workspace string) (Session, e
 }
 
 func (s *Store) List(ctx context.Context, scope string) ([]Session, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,workspace,updated,state FROM sessions WHERE scope=? ORDER BY updated DESC,id LIMIT ?", scope, maxSessions)
+	rows, err := s.db.QueryContext(ctx, "SELECT s.id,s.workspace,s.updated,s.state,coalesce(t.status,''),coalesce(substr(t.prompt,1,160),'') FROM sessions s LEFT JOIN turns t ON t.id=(SELECT id FROM turns WHERE session_id=s.id ORDER BY started DESC,id DESC LIMIT 1) WHERE s.scope=? ORDER BY CASE WHEN s.state IN ('review','recovering') THEN 0 WHEN s.state='archived' THEN 2 ELSE 1 END,s.updated DESC,s.id LIMIT ?", scope, maxSessions)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +213,7 @@ func (s *Store) List(ctx context.Context, scope string) ([]Session, error) {
 	var result []Session
 	for rows.Next() {
 		item := Session{Scope: scope}
-		if err := rows.Scan(&item.ID, &item.Workspace, &item.Updated, &item.State); err != nil {
+		if err := rows.Scan(&item.ID, &item.Workspace, &item.Updated, &item.State, &item.LastStatus, &item.LastPrompt); err != nil {
 			return nil, err
 		}
 		result = append(result, item)
@@ -220,7 +224,7 @@ func (s *Store) List(ctx context.Context, scope string) ([]Session, error) {
 func (s *Store) Load(ctx context.Context, scope, id string) (Session, error) {
 	item := Session{ID: id, Scope: scope}
 	var history []byte
-	err := s.db.QueryRowContext(ctx, "SELECT workspace,updated,state,external_id,history FROM sessions WHERE id=? AND scope=?", id, scope).Scan(&item.Workspace, &item.Updated, &item.State, &item.ExternalID, &history)
+	err := s.db.QueryRowContext(ctx, "SELECT s.workspace,s.updated,s.state,s.external_id,s.history,coalesce(t.status,''),coalesce(substr(t.prompt,1,160),'') FROM sessions s LEFT JOIN turns t ON t.id=(SELECT id FROM turns WHERE session_id=s.id ORDER BY started DESC,id DESC LIMIT 1) WHERE s.id=? AND s.scope=?", id, scope).Scan(&item.Workspace, &item.Updated, &item.State, &item.ExternalID, &history, &item.LastStatus, &item.LastPrompt)
 	if err != nil {
 		return Session{}, err
 	}
@@ -250,7 +254,7 @@ func (s *Store) Begin(ctx context.Context, item Session, prompt string) (TurnJou
 		return nil, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, "UPDATE sessions SET state='running',updated=? WHERE id=? AND scope=? AND state='ready' AND length(history)<? AND journal_bytes<?", now(), item.ID, item.Scope, maxHistory, maxJournal)
+	res, err := tx.ExecContext(ctx, "UPDATE sessions SET state='running',updated=? WHERE id=? AND scope=? AND state IN ('ready','recovering') AND length(history)<? AND journal_bytes<?", now(), item.ID, item.Scope, maxHistory, maxJournal)
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +339,7 @@ func (j *Journal) Record(event agent.Event) error {
 }
 
 func (s *Store) Review(ctx context.Context, item Session) error {
-	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET state='ready',updated=? WHERE id=? AND scope=? AND state='review'", now(), item.ID, item.Scope)
+	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET state='recovering',updated=? WHERE id=? AND scope=? AND state='review'", now(), item.ID, item.Scope)
 	if err != nil {
 		return err
 	}
