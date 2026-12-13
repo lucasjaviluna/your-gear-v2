@@ -260,6 +260,7 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	messages := append([]agent.Message(nil), m.messages...)
 	messages = append(messages, agent.Message{Role: agent.User, Text: prompt})
 	var registry []agent.RegisteredTool
+	var instructions string
 	limits := agent.DefaultLimits()
 	required := prompt == "/test-tool"
 	m.workspaceTurn = m.workspace != nil && !required
@@ -269,9 +270,10 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 		messages[len(messages)-1].Text = "Llamá a gear_test y comunicá su resultado."
 	} else if m.workspaceTurn {
 		registry = m.workspace.Registry(m.shellEnabled)
+		instructions = tools.EnvironmentContext(m.shellEnabled)
 		limits.Rounds, limits.Calls = 12, 10
 	}
-	m.turn, m.events = agent.StartLoopWithOptions(ctx, m.source, messages, registry, limits, required)
+	m.turn, m.events = agent.StartLoopWithContext(ctx, m.source, messages, registry, limits, required, instructions)
 	return nextEvent(m.events, m.turn)
 }
 

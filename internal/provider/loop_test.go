@@ -64,3 +64,36 @@ func TestResponsesAgentLoop(t *testing.T) {
 		})
 	}
 }
+
+func TestRuntimeContextTransport(t *testing.T) {
+	for _, plan := range []bool{false, true} {
+		t.Run(fmt.Sprint("plan=", plan), func(t *testing.T) {
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body struct {
+					Input []map[string]any `json:"input"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+					http.Error(w, "invalid request", http.StatusBadRequest)
+					return
+				}
+				if len(body.Input) != 2 || body.Input[0]["role"] != "developer" || body.Input[0]["content"] != "runtime facts" || body.Input[1]["role"] != "user" {
+					t.Errorf("incorrect context encoding: %+v", body.Input)
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"OK\"}\n\ndata: {\"type\":\"response.completed\",\"response\":{}}\n\n")
+			}))
+			defer server.Close()
+			p := newOpenAI(server.URL+"/", fixtureKey, "model", server.Client())
+			p.plan = plan
+			_, events := agent.StartLoopWithContext(t.Context(), p, []Message{{Role: agent.User, Text: "test"}}, nil, agent.DefaultLimits(), false, "runtime facts")
+			var final agent.Event
+			for event := range events {
+				final = event
+			}
+			if final.Kind != agent.TurnCompleted || len(final.History) != 2 {
+				t.Fatalf("unexpected final: %+v", final)
+			}
+		})
+	}
+}

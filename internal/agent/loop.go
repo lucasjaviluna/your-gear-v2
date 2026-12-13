@@ -68,6 +68,12 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 
 // StartLoopWithOptions allows workspace tools without forcing a call on text turns.
 func StartLoopWithOptions(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool) (TurnID, <-chan Event) {
+	return StartLoopWithContext(ctx, source, messages, tools, limits, requireTool, "")
+}
+
+// StartLoopWithContext prefixes fresh, trusted runtime instructions to every
+// provider request, without committing them to the conversation history.
+func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string) (TurnID, <-chan Event) {
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
@@ -141,11 +147,15 @@ func StartLoopWithOptions(ctx context.Context, source TextStreamer, messages []M
 			if round > 0 && allUsageKnown && !emit(Event{Kind: UsageUpdated}) {
 				return
 			}
+			request := history
+			if instructions != "" {
+				request = append([]Message{{Role: Developer, Text: instructions}}, history...)
+			}
 			var stream <-chan TextEvent
 			if supportsTools {
-				stream = advanced.StreamTools(run, history, specs, round == 0 && requireTool && len(specs) != 0)
+				stream = advanced.StreamTools(run, request, specs, round == 0 && requireTool && len(specs) != 0)
 			} else {
-				stream = source.Stream(run, history)
+				stream = source.Stream(run, request)
 			}
 			var reply strings.Builder
 			var calls []ToolCall
