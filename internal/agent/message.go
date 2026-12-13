@@ -12,6 +12,9 @@ const (
 	User      Role = "user"
 	Assistant Role = "assistant"
 	Tool      Role = "tool"
+	// Developer is reserved for transient, harness-generated request context.
+	// ValidateMessages deliberately rejects it in durable conversation history.
+	Developer Role = "developer"
 )
 
 type Message struct {

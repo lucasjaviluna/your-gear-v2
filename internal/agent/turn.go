@@ -17,6 +17,7 @@ const (
 	TurnStarted   EventKind = "turn.started"
 	ModelDelta    EventKind = "model.delta"
 	ToolRequested EventKind = "tool.requested"
+	ToolApproval  EventKind = "tool.approval"
 	ToolCompleted EventKind = "tool.completed"
 	UsageUpdated  EventKind = "usage.updated"
 	TurnCompleted EventKind = "turn.completed"
@@ -38,6 +39,7 @@ type Event struct {
 	Result   *ToolResult
 	Err      error
 	History  []Message
+	Approval *Approval
 }
 
 // TextEvent carries text, reported usage and complete calls from a model.

@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están implementados en código; CI y aceptación pendientes, junto con H0.D, H0.5 y H2–H14.
+Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están mergeados. H2.A–C tienen implementación propuesta con contexto de entorno; la revisión final de CI y aceptación manual siguen pendientes. H3–H14 pendientes de implementación.
 
 ## Hitos e incrementos
 
@@ -9,13 +9,13 @@ Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están im
 | H0 Fundaciones y auth | A: Go, CLI/TUI mínima, CI, fake provider. B: perfiles, keyring, API key OpenAI. C: OAuth ChatGPT y diagnóstico. D: streaming y tool-call spike, pruebas reales. | Onboarding reversible; API key y plan elegible probados separadamente; gate completo de [auth](providers-auth.md); sin fallback silencioso. |
 | H0.5 TUI para capacidades existentes | A: conversación y navegación. B: onboarding, perfiles y modelos. C: diagnóstico, recuperación y pulido multiplataforma. | Flujos y criterios detallados en [H0.5](#h05-tui-para-capacidades-existentes); pruebas automatizadas y manuales con evidencia por plataforma. |
 | H1 Agent loop | A: contratos mensajes/eventos. B: turnos streaming y tool calls. C: cancelación, budgets y terminación. | Fixtures de múltiples turnos, llamadas y errores; límites y cancelación reproducibles. |
-| H2 Tools y seguridad | A: lectura/listado/búsqueda. B: escritura/edición con diff. C: shell, permisos, rutas, límites. | Rechazos sin efectos; pruebas de traversal/symlinks, timeout, output cap y aprobaciones. |
-| H3 Sesiones | A: SQLite y migraciones. B: historial/checkpoint. C: reanudación y diagnóstico. | Reinicio conserva sesiones; estado incompleto visible; no reejecutar efectos ambiguos. |
+| H2 Tools y seguridad | A: lectura/listado/búsqueda. B: escritura/edición con diff. C: shell, permisos, rutas, límites y contexto de entorno por solicitud. | Rechazos sin efectos; pruebas de traversal/symlinks, timeout, output cap y aprobaciones. |
+| H3 Sesiones | A: SessionStore, SQLite exclusiva de YG2, migraciones versionadas. B: historial estructurado, eventos, aprobaciones y checkpoints. C: selector TUI, reanudación, diagnóstico y referencia opcional de sesión externa. | Reinicio sin YTK conserva sesiones; estado incompleto visible; no reejecutar efectos ambiguos ni restaurar permisos automáticamente. |
 | H4 Contexto | A: instrucciones AGENTS.md y presupuesto. B: compactación. C: caching y evaluación. | Contexto respeta límite y mantiene integridad de tool calls; uso estimado separado del real. |
 | H5 Proveedores | A: Anthropic API y Ollama. B: Gemini/OpenRouter según evaluación. C: Copilot SDK opcional. | Matriz de capabilities, tests contractuales y smoke autorizado por integración; sin auth no permitida. |
 | H6 Clasificación | A: esquema y clasificador LLM. B: routing y complejidad. C: evaluación, override y fallback seguro. | Dataset versionado, métricas por clase, override visible; clasificación no ejecuta acciones. |
 | H7 Planificación/SDD | A: plan, aprobación y edición. B: workflow specs/implementación/verificación. C: modo directo vs SDD. | Plan editable; trazas y criterios verificables; benchmarks comparables con/sin SDD. |
-| H8 YTK | A: conector y health. B: instalación/config opcional. C: memoria, activación/desactivación y reactivación. | Sin YTK funciona normal; al desactivar no se envía contexto ni se borra DB; al reactivar se reutiliza instancia compatible. |
+| H8 YTK | A: conector y health. B: instalación/config opcional. C: memoria curada, correlación de sesiones, activación/desactivación y reactivación. | Sin YTK funciona normal; al desactivar no se envía contexto ni se borra DB; al reactivar se reutiliza instancia compatible. |
 | H9 MCP/skills | A: config y descubrimiento MCP. B: permisos, lifecycle y errores. C: skills y extensiones. | Servidor caído no rompe core; tools externas pasan gate; skills con alcance y procedencia. |
 | H10 Subagentes | A: contratos y contexto aislado. B: planner/reviewer. C: límites, concurrencia y cancelación. | Delegación acotada, presupuestos compartidos, permisos no escalables y resultados correlacionados. |
 | H11 Observabilidad | A: eventos, logs y uso. B: métricas/trazas por tarea. C: reportes/exportación opt-in. | Tokens/latencia/modelos/workflows trazables; redacción de secretos; estimaciones marcadas. |
@@ -67,3 +67,17 @@ Las pruebas con un servidor OAuth/HTTPS local y un JWKS de prueba verifican regi
 ## Evidencia H1
 
 Se agregan pruebas de múltiples rondas, correlación, rechazo de llamadas inesperadas, límites, timeout, conversación TUI y fixtures HTTPS en ambas modalidades. CI pendiente. Aceptación manual: abrir Gear, enviar un mensaje normal, ejecutar `/test-tool`, verificar solicitud, resultado y respuesta final, enviar otro mensaje, cancelar un turno y comprobar que el siguiente funciona. Repetir con simulador, API key y ChatGPT sin cambiar modalidad. Registrar modelo, modalidad, uso y errores sin secretos. H2 añade herramientas reales.
+
+## Evidencia H2
+
+H2.A: lectura/listado/búsqueda acotados a workspace explícito. H2.B: creación y edición de archivos con diff, decisión individual y verificación de cambios concurrentes. H2.C: ejecución de comandos opt-in, aprobación, límites de salida y timeout, controles de ruta y cancelación. Tests de autorización, rutas, symlinks, snapshots, argumentos, entorno, salida, timeout y TUI incorporados. CI y recorrido manual pendientes. Ver [herramientas y seguridad](tools-security.md), incluyendo limitaciones de aislamiento de shell, Windows y concurrencia externa. H3 (sesiones) es el próximo hito de desarrollo tras revisión de H2. El contexto de plataforma se agrega a cada solicitud de workspace sin persistirlo como historial; el inventario de ejecutables solo se consulta con shell habilitado.
+
+## H3 — Persistencia operacional independiente
+
+Decisión aceptada: [ADR 0002](decisions/0002-session-persistence.md). SQLite propia de YG2; preferencia por `database/sql` y `modernc.org/sqlite`, con versión compatible fijada al implementar H3.A. YTK no se instala ni se consulta para abrir, guardar o reanudar sesiones.
+
+- **H3.A:** repositorio `SessionStore`, ruta local de datos de aplicación fuera del workspace, migraciones numeradas y transaccionales, identidades de sesión/proyecto/perfil/modelo sin credenciales, límites de retención y permisos de archivos; tests de apertura, reapertura, migración y error de almacenamiento.
+- **H3.B:** historial estructurado y ordenado, eventos relevantes, llamadas/resultados, decisiones de aprobación y checkpoints durables antes/después de efectos. Una escritura no confirmada se marca como ambigua y no se repite. No almacenar canales, closures, credenciales ni instrucciones transitorias del entorno. Una aprobación histórica nunca autoriza una operación futura.
+- **H3.C:** selector de sesiones y reanudación TUI, detección de turnos interrumpidos, validación del workspace/perfil/modelo, diagnóstico y recuperación explícita. Referencia externa opcional y nullable para H8, sin cliente YTK ni lectura de su base en H3. Reconstruir contexto operativo del host al reanudar; permisos desactivados hasta autorización explícita. Tests de reinicio, aislamiento entre sesiones y recuperación de efectos inciertos.
+
+La implementación de `MemoryConnector` y la asociación efectiva de sesiones YTK quedan en H8, con su DB independiente y acceso por contratos públicos MCP/CLI. H4 amplía contexto con instrucciones de proyecto, presupuesto y compactación sin duplicar contexto transitorio.

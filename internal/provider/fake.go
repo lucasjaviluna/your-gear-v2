@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
@@ -51,14 +52,33 @@ func (f Fake) StreamTools(ctx context.Context, messages []Message, tools []agent
 	if len(tools) == 0 || len(messages) == 0 {
 		return f.Stream(ctx, messages)
 	}
+	last := messages[len(messages)-1]
+	name, raw, scripted := "", "", false
+	if last.Role == agent.User {
+		if command, ok := strings.CutPrefix(last.Text, "tool: "); ok {
+			var found bool
+			name, raw, found = strings.Cut(command, " ")
+			for _, tool := range tools {
+				if tool.Name == name && found {
+					scripted = true
+					break
+				}
+			}
+		}
+	}
+	if !required && !scripted && last.Result == nil {
+		return f.Stream(ctx, messages)
+	}
 	out := make(chan Event)
 	go func() {
 		defer close(out)
 		var event Event
 		if required {
 			event.Calls = []agent.ToolCall{{ID: fmt.Sprintf("fake_call_%d", len(messages)), Name: "gear_test", Arguments: json.RawMessage("{}")}}
-		} else if result := messages[len(messages)-1].Result; result != nil {
-			event.Text = "Diagnóstico: " + result.Output
+		} else if scripted {
+			event.Calls = []agent.ToolCall{{ID: fmt.Sprintf("fake_call_%d", len(messages)), Name: name, Arguments: json.RawMessage(raw)}}
+		} else if result := last.Result; result != nil {
+			event.Text = "Resultado: " + result.Output
 		} else {
 			event.Text = "Diagnóstico sin resultado."
 		}

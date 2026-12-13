@@ -19,6 +19,7 @@ type RegisteredTool struct {
 	Spec     ToolSpec
 	Validate func(json.RawMessage) error
 	Execute  func(context.Context, json.RawMessage) (string, error)
+	Prepare  func(context.Context, json.RawMessage) (PreparedTool, error)
 }
 
 // ToolStreamer emits complete calls only after a successful model response.
@@ -62,6 +63,17 @@ func DiagnosticTools() []RegisteredTool {
 // StartLoop publishes history only on success and never retries automatically.
 // Providers and executors must cooperate with context cancellation.
 func StartLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits) (TurnID, <-chan Event) {
+	return StartLoopWithOptions(ctx, source, messages, tools, limits, len(tools) != 0)
+}
+
+// StartLoopWithOptions allows workspace tools without forcing a call on text turns.
+func StartLoopWithOptions(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool) (TurnID, <-chan Event) {
+	return StartLoopWithContext(ctx, source, messages, tools, limits, requireTool, "")
+}
+
+// StartLoopWithContext prefixes fresh, trusted runtime instructions to every
+// provider request, without committing them to the conversation history.
+func StartLoopWithContext(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string) (TurnID, <-chan Event) {
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
@@ -104,7 +116,7 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 		registry := make(map[string]RegisteredTool, len(tools))
 		specs := make([]ToolSpec, 0, len(tools))
 		for _, tool := range tools {
-			if _, duplicate := registry[tool.Spec.Name]; duplicate || tool.Spec.Name == "" || tool.Validate == nil || tool.Execute == nil {
+			if _, duplicate := registry[tool.Spec.Name]; duplicate || tool.Spec.Name == "" || tool.Validate == nil || (tool.Execute == nil) == (tool.Prepare == nil) {
 				stop(errors.New("registro de herramientas inválido"))
 				return
 			}
@@ -135,11 +147,15 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 			if round > 0 && allUsageKnown && !emit(Event{Kind: UsageUpdated}) {
 				return
 			}
+			request := history
+			if instructions != "" {
+				request = append([]Message{{Role: Developer, Text: instructions}}, history...)
+			}
 			var stream <-chan TextEvent
 			if supportsTools {
-				stream = advanced.StreamTools(run, history, specs, round == 0 && len(specs) != 0)
+				stream = advanced.StreamTools(run, request, specs, round == 0 && requireTool && len(specs) != 0)
 			} else {
-				stream = source.Stream(run, history)
+				stream = source.Stream(run, request)
 			}
 			var reply strings.Builder
 			var calls []ToolCall
@@ -208,7 +224,7 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 			}
 			answer := Message{Role: Assistant, Text: reply.String(), Calls: calls}
 			if len(calls) == 0 {
-				if answer.Text == "" || (round == 0 && len(specs) != 0) {
+				if answer.Text == "" || (round == 0 && requireTool && len(specs) != 0) {
 					stop(errors.New("el modelo terminó sin la respuesta o llamada solicitada"))
 					return
 				}
@@ -251,14 +267,43 @@ func StartLoop(ctx context.Context, source TextStreamer, messages []Message, too
 					stop(err)
 					return
 				}
-				output, err := registry[call.Name].Execute(run, call.Arguments)
+				tool := registry[call.Name]
+				var output string
+				var err error
+				if tool.Prepare == nil {
+					output, err = tool.Execute(run, call.Arguments)
+				} else {
+					var prepared PreparedTool
+					prepared, err = tool.Prepare(run, call.Arguments)
+					if err == nil {
+						if prepared.Run == nil || prepared.Preview == "" || len(prepared.Preview) > 64<<10 {
+							err = errors.New("preparación inválida")
+						} else {
+							approval := newApproval(prepared.Preview)
+							if !emit(Event{Kind: ToolApproval, Call: &call, Approval: approval}) {
+								return
+							}
+							select {
+							case <-run.Done():
+								stop(run.Err())
+								return
+							case allowed := <-approval.decision:
+								if allowed && run.Err() == nil {
+									output, err = prepared.Run(run)
+								} else {
+									output, err = "Operación rechazada por el usuario; no ejecutada.", errors.New("rechazada")
+								}
+							}
+						}
+					}
+				}
 				if run.Err() != nil {
 					stop(run.Err())
 					return
 				}
 				result := &ToolResult{CallID: call.ID, Output: output, Failed: err != nil}
-				if err != nil || len(output) > 16<<10 {
-					result.Output, result.Failed = "la herramienta no pudo completar la operación", true
+				if len(output) > 16<<10 || (err != nil && output == "") {
+					result.Output, result.Failed = "la herramienta no pudo completar la operación; revisá la ruta, el diff o los límites", true
 				}
 				history = append(history, Message{Role: Tool, Result: result})
 				callsUsed++

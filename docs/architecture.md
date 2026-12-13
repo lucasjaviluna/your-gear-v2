@@ -11,7 +11,7 @@ Estado: H0.A implementa la CLI, la TUI mínima y el proveedor simulado. H0.B agr
 | Modelos | OpenAI Go SDK / transporte oficial según auth; Anthropic Go SDK; Ollama HTTP |
 | Motores externos | SDK oficial de Copilot y adaptadores explícitos, opcionales |
 | Auth | API keys, OAuth 2.0/PKCE cuando corresponda, keyring OS |
-| Persistencia | SQLite; driver y migraciones por definir antes de H3 |
+| Persistencia | SQLite propia de YG2, `database/sql`; preferencia `modernc.org/sqlite` (versión por validar en H3.A), migraciones versionadas |
 | MCP | SDK oficial Go |
 | Memoria | Your Team Knowledge (YTK), mediante contrato desacoplado |
 | Telemetría | slog, OpenTelemetry cuando aporte valor |
@@ -44,7 +44,7 @@ flowchart TD
 - Auth: resuelve un perfil explícito, entrega credenciales al transporte y gestiona expiración.
 - Tools: esquema, validación, autorización previa, ejecución y resultados acotados.
 - Context: presupuesto, instrucciones del proyecto y compactación preservando pares tool call/result.
-- Sessions: historial, checkpoints, estados e identidad de proveedor/modelo.
+- Sessions: SQLite propia, historial, checkpoints, estados e identidad de proveedor/modelo; no depende de YTK.
 - Memory: recuperación/guardado opcionales; YTK independiente, sin acceso directo a su DB.
 - MCP: descubrimiento, configuración y ejecución bajo la misma política de permisos.
 - External engines: contrato distinto del proveedor de inferencia; capabilities y control propios.
@@ -88,3 +88,15 @@ Crear paquetes de forma incremental, no scaffolding vacío. Evitar dependencias 
 ## H1: límites
 
 Cuatro rondas, cuatro llamadas, cinco minutos, 256 KiB de texto y 100.000 tokens reportados por turno. El límite de tokens se evalúa con uso real después de cada solicitud y no garantiza un tope de facturación; el uso incompleto no se presenta como total conocido. El único ejecutor de H1 es `gear_test`, sin efectos externos y habilitado con `/test-tool`. H2 introduce permisos y herramientas reales. Los modelos que requieren elementos de razonamiento opacos entre llamadas necesitan validación adicional del transporte.
+
+## H2: herramientas y política de permisos
+
+`internal/tools` implementa un registry por workspace explícito. `internal/agent` consume sus contratos sin conocer filesystem ni terminal. Las operaciones de lectura son automáticas dentro de la raíz habilitada; las de mutación y shell pasan por `PreparedTool`, `tool.approval` y una decisión de usuario de un solo uso, ligada al preview. La TUI no puede aprobar desde texto del modelo. El transportador recibe únicamente esquemas y resultados correlacionados. `os.Root` restringe los accesos directos de archivos; shell no es aislamiento del SO. Ver [alcance y límites](tools-security.md).
+
+## Contexto operativo del host (H2.C)
+
+`internal/tools.EnvironmentContext` construye instrucciones acotadas en cada turno de workspace. Incluye GOOS, GOARCH, raíz lógica de trabajo, convenciones de rutas, permisos, límites de comandos, sintaxis y candidatos detectados mediante `exec.LookPath` solo si shell está habilitado. No ejecuta programas ni incluye PATH, valores de entorno, rutas absolutas, identidad del host o credenciales. El motor antepone una instrucción `developer` transitoria en cada ronda mediante `StartLoopWithContext`; no forma parte del historial confirmado y no puede recibirse como rol durable. Se reconstruye al siguiente turno y no sustituye el gate de permisos. La TUI y `/test-tool` sin herramientas de workspace conservan su flujo anterior.
+
+## H3 / H8: dos dominios de persistencia
+
+YG2 posee `SessionStore` y su SQLite operacional; YTK posee su SQLite/FTS5 de memorias seleccionadas. No hay tablas compartidas, acceso SQL cruzado ni dependencia obligatoria. H3 incorpora almacenamiento, historial y recuperación sin instalar YTK; H8 incorpora el conector opcional y referencias de sesión de memoria, sin trasladar transcripts a YTK. Ver [ADR 0002](decisions/0002-session-persistence.md).

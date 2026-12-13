@@ -93,7 +93,11 @@ func (p *OpenAI) streamTools(ctx context.Context, messages []Message, tools []ag
 				fail(errors.New("resultado de herramienta inválido"))
 				return
 			}
-			result := responses.ResponseInputItemParamOfFunctionCallOutput(msg.Result.Output)
+			output := msg.Result.Output
+			if msg.Result.Failed {
+				output = "ERROR: " + output
+			}
+			result := responses.ResponseInputItemParamOfFunctionCallOutput(output)
 			result.OfFunctionCallOutput.CallID = openai.String(msg.Result.CallID)
 			input = append(input, result)
 			continue

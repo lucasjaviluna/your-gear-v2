@@ -3,6 +3,8 @@ package tui
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -168,5 +170,61 @@ func TestChatDiagnosticAndNextMessage(t *testing.T) {
 	}
 	if m.status != "Completado" || len(m.messages) != 6 {
 		t.Fatalf("conversation did not continue: %q", m.status)
+	}
+}
+
+func TestWorkspaceApprovalFromTUI(t *testing.T) {
+	for _, allow := range []bool{false, true} {
+		dir := t.TempDir()
+		m := newChat(t.Context(), provider.Fake{})
+		m.startTurn("/workspace " + dir)
+		if m.workspace == nil || m.shellEnabled {
+			t.Fatal("workspace was not enabled explicitly")
+		}
+		next := m.startTurn(`tool: write_file {"path":"example.txt","content":"hello"}`)
+		for i := 0; next != nil && i < 20 && m.approval == nil; i++ {
+			_, next = m.Update(next())
+		}
+		if m.approval == nil || !strings.Contains(m.transcript.String(), "+ \"hello\"") || next == nil {
+			t.Fatalf("approval missing: %q", m.transcript.String())
+		}
+		name := filepath.Join(dir, "example.txt")
+		if _, err := os.Stat(name); !os.IsNotExist(err) {
+			t.Fatal("file exists before approval")
+		}
+		decision := 'n'
+		if allow {
+			decision = 'y'
+		}
+		m.Update(tea.KeyPressMsg{Code: decision, Mod: tea.ModCtrl})
+		for i := 0; next != nil && i < 20; i++ {
+			_, next = m.Update(next())
+		}
+		if m.status != "Completado" {
+			t.Fatalf("turn not completed: %q", m.status)
+		}
+		data, err := os.ReadFile(name)
+		if allow && (err != nil || string(data) != "hello") {
+			t.Fatalf("approved write failed: %v, %q", err, data)
+		}
+		if !allow && !os.IsNotExist(err) {
+			t.Fatal("denied write modified the filesystem")
+		}
+		m.startTurn("/workspace off")
+		if m.workspace != nil || len(m.messages) != 0 {
+			t.Fatal("workspace history not cleared")
+		}
+	}
+}
+
+func TestWorkspaceContextDoesNotPersist(t *testing.T) {
+	m := newChat(t.Context(), provider.Fake{})
+	m.startTurn("/workspace " + t.TempDir())
+	next := m.startTurn("hola")
+	for i := 0; next != nil && i < 20; i++ {
+		_, next = m.Update(next())
+	}
+	if m.status != "Completado" || len(m.messages) != 2 || m.messages[0].Text != "hola" {
+		t.Fatalf("runtime context changed history: %+v", m.messages)
 	}
 }
