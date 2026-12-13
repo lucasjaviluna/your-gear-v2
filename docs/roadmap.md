@@ -1,8 +1,14 @@
 # Roadmap de Your Gear V2
 
-Fecha de registro: 2026-12-12. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C están mergeados. H2.A–C están mergeados con contexto de entorno. H3.A–C tienen implementación propuesta; CI y aceptación manual pendientes. H4–H14 pendientes de implementación.
+Actualizado: 2026-12-13. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C, H2.A–C y H3.A–C están mergeados. El usuario informó resultados satisfactorios de la prueba manual de sesiones; la aceptación completa y las pruebas restantes por modalidad y plataforma siguen pendientes. H4–H14 están pendientes de implementación.
 
 ## Hitos e incrementos
+
+H4 lee el `AGENTS.md` raíz. En un workspace habilitado, la primera línea `/context dir RUTA_RELATIVA` seguida de la tarea en otra línea incluye las instrucciones de los directorios ancestros hasta la ruta indicada para ese turno. El presupuesto es una aproximación por bytes de la representación interna. Para GPT-4.1 y GPT-5.2 por API toma la ventana publicada, reserva 4096 para salida y 1024 de margen. Para otros modelos y el plan ChatGPT usa el límite local de 128 KiB.
+
+Cerca del límite prepara un extracto de turnos confirmados y conserva el historial completo. Al reabrir reutiliza el último extracto de un turno completado. `/compact` solicita un extracto en el siguiente envío y `/compact auto on|off` guarda la preferencia en SQLite para la identidad seleccionada.
+
+La TUI muestra tokens de caché cuando el proveedor los reporta. Para evaluar el comportamiento real, usar un perfil autorizado, enviar dos solicitudes cuyo prefijo largo se mantenga estable y registrar modelo, modalidad, tokens de entrada, tokens de caché y latencia. Repetir con un prefijo modificado. Registrar por separado cero reportado y ausencia de medición. La prueba con cuenta real queda pendiente. Ver la [guía de caché de OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching).
 
 | Hito | Incrementos / entregables | Criterios de aceptación / evidencia |
 |---|---|---|
@@ -84,7 +90,7 @@ La implementación de `MemoryConnector` y la asociación efectiva de sesiones YT
 
 ## Evidencia H3
 
-Implementación propuesta de SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. CI y prueba interactiva real pendientes. Ver [sesiones](sessions.md). Próximo hito de desarrollo: H4, una vez revisado H3.
+H3.A–C integrados en main mediante el PR #11. Incluye SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. El usuario informó que la prueba manual propuesta de sesiones y recuperación fue satisfactoria; no se detallaron todos los escenarios ni plataformas. `go test ./...` pasó en Windows. Las pruebas reales restantes por modalidad y plataforma siguen pendientes. Ver [sesiones](sessions.md). Próximo incremento de desarrollo: H4.A.
 
 H3.C incluye cierre ordenado: espera explícita de finalización del runtime y checkpoint antes de cerrar SQLite; cancelación por teclado y señales del proceso; fallback acotado ante worker no cooperativo y recuperación por checkpoints. Pruebas de cierre agregadas; aceptación manual pendiente.
 

@@ -51,7 +51,7 @@ func TestOpenAIUsesExplicitProfileAndStreamsUsage(t *testing.T) {
 			w.Header().Set("Content-Type", "text/event-stream")
 			fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"ho\"}\n\n")
 			fmt.Fprint(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"la\"}\n\n")
-			fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_test\",\"usage\":{\"input_tokens\":8,\"output_tokens\":2}}}\n\n")
+			fmt.Fprint(w, "data: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_test\",\"usage\":{\"input_tokens\":8,\"output_tokens\":2,\"input_tokens_details\":{\"cached_tokens\":3}}}}\n\n")
 		default:
 			http.NotFound(w, r)
 		}
@@ -79,7 +79,7 @@ func TestOpenAIUsesExplicitProfileAndStreamsUsage(t *testing.T) {
 			usage = event.Usage
 		}
 	}
-	if answer.String() != "hola" || deltas != 2 || usage == nil || *usage != (Usage{InputTokens: 8, OutputTokens: 2}) {
+	if answer.String() != "hola" || deltas != 2 || usage == nil || *usage != (Usage{InputTokens: 8, OutputTokens: 2, CachedTokens: 3, CachedKnown: true}) {
 		t.Fatalf("answer=%q, deltas=%d, usage=%+v", answer.String(), deltas, usage)
 	}
 }

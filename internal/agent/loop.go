@@ -28,15 +28,20 @@ type ToolStreamer interface {
 }
 
 type Limits struct {
-	Rounds       int
-	Calls        int
-	Timeout      time.Duration
-	ReportTokens int64
-	TextBytes    int
+	Rounds         int
+	Calls          int
+	Timeout        time.Duration
+	ReportTokens   int64
+	TextBytes      int
+	ContextBytes   int
+	AutoCompact    bool
+	ForceCompact   bool
+	SummaryText    string
+	SummaryCovered int
 }
 
 func DefaultLimits() Limits {
-	return Limits{Rounds: 4, Calls: 4, Timeout: 5 * time.Minute, ReportTokens: 100000, TextBytes: 256 << 10}
+	return Limits{Rounds: 4, Calls: 4, Timeout: 5 * time.Minute, ReportTokens: 100000, TextBytes: 256 << 10, ContextBytes: 128 << 10, AutoCompact: true}
 }
 
 // DiagnosticTools has no external side effects and must be enabled explicitly.
@@ -89,10 +94,16 @@ func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Mess
 // StartManagedLoop exposes completion independently of event delivery. The
 // caller may stop consuming UI events and still wait for the last checkpoint.
 func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event, *Completion) {
+	if model, ok := source.(interface{ InputContextBudget() int }); ok {
+		if budget := model.InputContextBudget(); budget > 0 {
+			limits.ContextBytes = budget
+		}
+	}
 	completion := &Completion{done: make(chan struct{})}
 	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
+	confirmed := max(0, len(messages)-1)
 	go func() {
 		defer close(completion.done)
 		defer close(out)
@@ -188,6 +199,13 @@ func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Messa
 		var used Usage
 		allUsageKnown := true
 		callsUsed, bytesUsed := 0, 0
+		var covered int
+		var summary string
+		if limits.SummaryCovered > 0 && limits.SummaryCovered < len(history) &&
+			history[limits.SummaryCovered].Role == User && limits.SummaryText != "" {
+			covered, summary = limits.SummaryCovered, limits.SummaryText
+		}
+		compacted := false
 		for round := 0; round < limits.Rounds; round++ {
 			if err := run.Err(); err != nil {
 				stop(err)
@@ -196,9 +214,28 @@ func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Messa
 			if round > 0 && allUsageKnown && !emit(Event{Kind: UsageUpdated}) {
 				return
 			}
-			request := history
+			request := projectHistory(history, covered, summary)
 			if instructions != "" {
-				request = append([]Message{{Role: Developer, Text: instructions}}, history...)
+				request = append([]Message{{Role: Developer, Text: instructions}}, request...)
+			}
+			needsCompaction := limits.AutoCompact && checkContextBytes(request, specs, limits.ContextBytes*3/4) != nil
+			if !compacted && (needsCompaction || limits.ForceCompact) {
+				compacted = true
+				nextCovered, nextSummary := summarizeHistory(history[:confirmed])
+				if nextCovered > covered {
+					covered, summary = nextCovered, nextSummary
+					request = projectHistory(history, covered, summary)
+					if instructions != "" {
+						request = append([]Message{{Role: Developer, Text: instructions}}, request...)
+					}
+					if !emit(Event{Kind: ContextCompacted, Text: summary, Covered: covered}) {
+						return
+					}
+				}
+			}
+			if err := checkContextBytes(request, specs, limits.ContextBytes); err != nil {
+				stop(err)
+				return
 			}
 			var stream <-chan TextEvent
 			if supportsTools {
@@ -243,6 +280,12 @@ func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Messa
 						}
 						used.InputTokens += u.InputTokens
 						used.OutputTokens += u.OutputTokens
+						used.CachedKnown = u.CachedKnown && (round == 0 || used.CachedKnown)
+						if used.CachedKnown {
+							used.CachedTokens += u.CachedTokens
+						} else {
+							used.CachedTokens = 0
+						}
 						if allUsageKnown {
 							snapshot := used
 							if !emit(Event{Kind: UsageUpdated, Usage: &snapshot}) {

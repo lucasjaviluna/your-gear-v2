@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 	"unicode"
 
 	"charm.land/bubbles/v2/key"
@@ -36,47 +37,50 @@ func Run(ctx context.Context, source provider.Streamer, identity string, reportU
 }
 
 type chat struct {
-	ctx           context.Context
-	source        provider.Streamer
-	identity      string
-	reportUsage   bool
-	width         int
-	help          bool
-	backToHome    bool
-	usage         *agent.Usage
-	messages      []agent.Message
-	pending       string
-	reply         strings.Builder
-	input         textarea.Model
-	inputHistory  []string
-	historyIndex  int
-	historyDraft  string
-	retryPrompt   string
-	history       viewport.Model
-	transcript    strings.Builder
-	status        string
-	turn          agent.TurnID
-	cancel        context.CancelFunc
-	events        <-chan agent.Event
-	completion    *agent.Completion
-	workspace     *tools.Workspace
-	shellEnabled  bool
-	workspaceTurn bool
-	cancelling    bool
-	approval      *agent.Approval
-	activeTool    string
-	store         session.SessionStore
-	saved         session.Session
-	picker        bool
-	choices       []session.Session
-	selection     int
-	resumePending bool
-	recoveryOnly  bool
-	recoveryItem  *session.Session
-	recoveryView  viewport.Model
-	recoveryError string
-	readOnly      bool
-	recoveryData  string
+	ctx            context.Context
+	source         provider.Streamer
+	identity       string
+	reportUsage    bool
+	width          int
+	help           bool
+	backToHome     bool
+	usage          *agent.Usage
+	messages       []agent.Message
+	pending        string
+	reply          strings.Builder
+	input          textarea.Model
+	inputHistory   []string
+	historyIndex   int
+	historyDraft   string
+	retryPrompt    string
+	autoCompactOff bool
+	compactNext    bool
+	contextSummary session.Entry
+	history        viewport.Model
+	transcript     strings.Builder
+	status         string
+	turn           agent.TurnID
+	cancel         context.CancelFunc
+	events         <-chan agent.Event
+	completion     *agent.Completion
+	workspace      *tools.Workspace
+	shellEnabled   bool
+	workspaceTurn  bool
+	cancelling     bool
+	approval       *agent.Approval
+	activeTool     string
+	store          session.SessionStore
+	saved          session.Session
+	picker         bool
+	choices        []session.Session
+	selection      int
+	resumePending  bool
+	recoveryOnly   bool
+	recoveryItem   *session.Session
+	recoveryView   viewport.Model
+	recoveryError  string
+	readOnly       bool
+	recoveryData   string
 }
 
 func newChat(ctx context.Context, source provider.Streamer) *chat {
@@ -236,6 +240,9 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		case agent.UsageUpdated:
 			m.usage = msg.Usage
+		case agent.ContextCompacted:
+			m.transcript.WriteString(fmt.Sprintf("\n[Contexto compactado: %d mensajes históricos]\n", msg.Covered))
+			m.updateHistory()
 		case agent.ToolRequested:
 			m.activeTool = msg.Call.Name
 			m.status = "Herramienta: " + m.activeTool
@@ -281,6 +288,30 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.retryPrompt = ""
+	switch prompt {
+	case "/compact":
+		m.compactNext = true
+		m.status = "Compactación manual preparada para la próxima solicitud"
+	case "/compact auto on", "/compact auto off":
+		enabled := prompt == "/compact auto on"
+		if settings, ok := m.store.(interface {
+			SetAutoCompact(context.Context, string, bool) error
+		}); ok {
+			ctx, cancel := context.WithTimeout(m.ctx, 3*time.Second)
+			err := settings.SetAutoCompact(ctx, m.scope(), enabled)
+			cancel()
+			if err != nil {
+				m.status = "No se pudo guardar la preferencia de compactación"
+				return nil
+			}
+		}
+		m.autoCompactOff = !enabled
+		m.status = "Compactación automática: " + strings.TrimPrefix(prompt, "/compact auto ")
+	}
+	if prompt == "/compact" || prompt == "/compact auto on" || prompt == "/compact auto off" {
+		m.input.Reset()
+		return nil
+	}
 	if m.sessionCommand(prompt) {
 		m.input.Reset()
 		return nil
@@ -291,6 +322,25 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 			m.input.SetValue(continuationPrompt)
 		}
 		return nil
+	}
+	var projectInstructions string
+	if m.workspace != nil && (prompt != "/test-tool" || m.recoveryData != "") {
+		// An explicit directive scopes instructions to this turn.
+		var directory string
+		if directive, remaining, ok := strings.Cut(prompt, "\n"); ok && strings.HasPrefix(directive, "/context dir ") {
+			directory = strings.TrimSpace(strings.TrimPrefix(directive, "/context dir "))
+			if directory == "" || strings.TrimSpace(remaining) == "" {
+				m.status = "Indicá un directorio y la tarea en la línea siguiente"
+				return nil
+			}
+			prompt = remaining
+		}
+		var err error
+		projectInstructions, err = m.workspace.ProjectInstructions(m.ctx, directory)
+		if err != nil {
+			m.status = "AGENTS.md: " + safeTerminal(err.Error())
+			return nil
+		}
 	}
 	var record agent.Recorder
 	if m.store != nil {
@@ -325,6 +375,11 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	var registry []agent.RegisteredTool
 	var instructions string
 	limits := agent.DefaultLimits()
+	limits.AutoCompact = !m.autoCompactOff
+	limits.ForceCompact = m.compactNext
+	limits.SummaryText = m.contextSummary.Text
+	limits.SummaryCovered = m.contextSummary.Covered
+	m.compactNext = false
 	required := prompt == "/test-tool" && m.recoveryData == ""
 	m.workspaceTurn = m.workspace != nil && !required
 	m.cancelling = false
@@ -334,6 +389,11 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	} else if m.workspaceTurn {
 		registry = m.workspace.Registry(m.shellEnabled)
 		instructions = tools.EnvironmentContext(m.shellEnabled)
+		if projectInstructions != "" {
+			instructions += "\n\nConvenciones del proyecto (AGENTS.md). Aplicá cada archivo solo a su árbol; el más específico prevalece en su ámbito. Respetá los permisos del runtime:\n" + projectInstructions
+			m.transcript.WriteString("\n[Contexto del proyecto: AGENTS.md]\n")
+			m.updateHistory()
+		}
 		limits.Rounds, limits.Calls = 12, 10
 	}
 	if m.recoveryData != "" {
@@ -437,6 +497,9 @@ func (m *chat) View() tea.View {
 			status += " · Tokens: desconocidos"
 		} else {
 			status += fmt.Sprintf(" · Tokens: %d entrada / %d salida", m.usage.InputTokens, m.usage.OutputTokens)
+			if m.usage.CachedKnown {
+				status += fmt.Sprintf(" · %d en caché", m.usage.CachedTokens)
+			}
 		}
 	}
 	help := "F2 recuperación · F1 ayuda · Enter enviar · Ctrl+J nueva línea · Ctrl+P/N historial · Ctrl+R reintentar · Esc cancelar · Ctrl+C salir"

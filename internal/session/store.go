@@ -59,6 +59,7 @@ type Session struct {
 
 type Entry struct {
 	Kind, Text, Decision string
+	Covered              int `json:",omitempty"`
 	Call                 *agent.ToolCall
 	Result               *agent.ToolResult
 	Usage                *agent.Usage
@@ -152,7 +153,7 @@ func (s *Store) initialize(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 1 {
+	if version > 2 {
 		return errors.New("esquema de sesiones más nuevo que esta versión de Gear")
 	}
 	if version == 0 {
@@ -178,6 +179,14 @@ func (s *Store) initialize(ctx context.Context) error {
 			if _, err := tx.ExecContext(ctx, stmt); err != nil {
 				return err
 			}
+		}
+	}
+	if version < 2 {
+		if _, err := tx.ExecContext(ctx, "CREATE TABLE context_settings (scope TEXT PRIMARY KEY, auto_compact INTEGER NOT NULL CHECK(auto_compact IN (0,1)))"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=2"); err != nil {
+			return err
 		}
 	}
 	// The OS lock establishes that no other Gear process owns these turns.
@@ -282,7 +291,7 @@ type Journal struct {
 func (j *Journal) Record(event agent.Event) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	entry := Entry{Kind: string(event.Kind), Text: event.Text, Decision: event.Decision, Call: event.Call, Result: event.Result, Usage: event.Usage}
+	entry := Entry{Kind: string(event.Kind), Text: event.Text, Decision: event.Decision, Call: event.Call, Result: event.Result, Usage: event.Usage, Covered: event.Covered}
 	if event.Approval != nil {
 		entry.Text = event.Approval.Preview
 	}

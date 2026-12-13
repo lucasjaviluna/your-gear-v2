@@ -17,6 +17,7 @@ func (m *chat) scope() string { return session.Scope(m.identity) }
 
 func (m *chat) detachSaved() {
 	m.saved = session.Session{}
+	m.contextSummary = session.Entry{}
 	m.resumePending = false
 	m.readOnly = false
 	m.recoveryData = ""
@@ -48,6 +49,20 @@ func (m *chat) beginSaved(prompt string) (session.TurnJournal, error) {
 	}
 	if item.State != "ready" && item.State != "recovering" {
 		return nil, errors.New("sesión no lista: usá /session y /review; si sigue running, reiniciá Gear")
+	}
+	if store, ok := m.store.(interface {
+		AutoCompact(context.Context, string) (bool, error)
+		ContextSummary(context.Context, session.Session) (session.Entry, error)
+	}); ok {
+		enabled, err := store.AutoCompact(ctx, item.Scope)
+		if err != nil {
+			return nil, err
+		}
+		summary, err := store.ContextSummary(ctx, item)
+		if err != nil {
+			return nil, err
+		}
+		m.autoCompactOff, m.contextSummary = !enabled, summary
 	}
 	// Use the last committed history, even if the UI missed a terminal event.
 	m.messages = append([]agent.Message(nil), item.History...)

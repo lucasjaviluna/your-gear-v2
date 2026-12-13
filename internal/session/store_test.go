@@ -26,6 +26,20 @@ func TestStoreReopenAndScope(t *testing.T) {
 	if err := journal.Record(agent.Event{Sequence: 1, Kind: agent.TurnCompleted, History: history}); err != nil {
 		t.Fatal(err)
 	}
+	journal, err = store.Begin(ctx, item, "continue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := journal.Record(agent.Event{Sequence: 1, Kind: agent.ContextCompacted, Text: "hello / world", Covered: 2}); err != nil {
+		t.Fatal(err)
+	}
+	history = append(history, agent.Message{Role: agent.User, Text: "continue"}, agent.Message{Role: agent.Assistant, Text: "done"})
+	if err := journal.Record(agent.Event{Sequence: 2, Kind: agent.TurnCompleted, History: history}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetAutoCompact(ctx, item.Scope, false); err != nil {
+		t.Fatal(err)
+	}
 	if other, err := Open(ctx, dir); err == nil {
 		other.Close()
 		t.Fatal("second process acquired live store")
@@ -39,8 +53,17 @@ func TestStoreReopenAndScope(t *testing.T) {
 	}
 	defer store.Close()
 	loaded, err := store.Load(ctx, item.Scope, item.ID)
-	if err != nil || loaded.State != "ready" || len(loaded.History) != 2 || loaded.History[1].Text != "world" {
+	if err != nil || loaded.State != "ready" || len(loaded.History) != 4 || loaded.History[1].Text != "world" {
 		t.Fatalf("restore: %+v %v", loaded, err)
+	}
+	if summary, err := store.ContextSummary(ctx, loaded); err != nil || summary.Covered != 2 || summary.Text != "hello / world" {
+		t.Fatalf("summary after reopening: %+v %v", summary, err)
+	}
+	if enabled, err := store.AutoCompact(ctx, loaded.Scope); err != nil || enabled {
+		t.Fatalf("preference after reopening: %t %v", enabled, err)
+	}
+	if enabled, err := store.AutoCompact(ctx, Scope("profile-b")); err != nil || !enabled {
+		t.Fatalf("preference leaked to another scope: %t %v", enabled, err)
 	}
 	if _, err := store.Load(ctx, Scope("profile-b"), item.ID); err == nil {
 		t.Fatal("cross-scope load")

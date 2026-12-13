@@ -157,7 +157,12 @@ func (p *OpenAI) streamTools(ctx context.Context, messages []Message, tools []ag
 		case "response.completed", "response.incomplete":
 			usage := event.Response.Usage
 			if usage.JSON.InputTokens.Valid() && usage.JSON.OutputTokens.Valid() {
-				if !emit(Event{Usage: &Usage{InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens}}) {
+				report := Usage{InputTokens: usage.InputTokens, OutputTokens: usage.OutputTokens}
+				details := usage.InputTokensDetails
+				if details.JSON.CachedTokens.Valid() && details.CachedTokens >= 0 && details.CachedTokens <= usage.InputTokens {
+					report.CachedKnown, report.CachedTokens = true, details.CachedTokens
+				}
+				if !emit(Event{Usage: &report}) {
 					return
 				}
 			}
