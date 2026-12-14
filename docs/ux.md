@@ -60,3 +60,7 @@ H3 incorpora `/sessions` con selector por flechas y Enter; `/new`, `/session`, `
 Esc cancela el turno persistido; Ctrl+C y Ctrl+B solicitan primero cancelación. Un segundo Ctrl+C puede solicitar salir mientras se cancela; el lifecycle externo a la TUI espera el cierre del worker. Ctrl+B no abandona el chat hasta que termine. Las señales externas disparan cierre ordenado con espera acotada y recuperación posterior si no se confirma el cierre. No se restaura una aprobación cancelada.
 
 Recovery Center: aviso global al iniciar, apertura automática tras seleccionar identidad con pendientes, F2 y /recovery. Selector con estado y extracto de tarea; Enter muestra diagnóstico desplazable, C revisé y quiero continuar, L solo lectura, A archivar/desarchivar, Esc volver sin ejecutar. La continuación prepara el workspace y luego un prompt editable, nunca envía automáticamente. /sessions permite consultar también archivadas.
+
+## Aceptación H0.5–H4
+
+**Resultado de aceptación (2026-12-13): OK**, según confirmación del responsable del proyecto. Ver [registro de aceptación H0–H4](quality.md#registro-de-aceptación-h0h4). Los procedimientos se conservan para futuras regresiones; no se dispone de un desglose de resultados por entorno.

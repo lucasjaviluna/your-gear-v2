@@ -23,3 +23,20 @@ No establecer umbrales numéricos arbitrarios antes de obtener baseline. Registr
 
 ## Distribución
 Releases versionados, binarios multiplataforma, checksums, notas y rollback. Evaluar firma, SBOM y reproducibilidad en H13. Telemetría local por defecto, exportación explícita, sin prompts/código/secretos por defecto. Antes de preproducción documentar limitaciones y riesgos residuales.
+
+## Registro de aceptación H0–H4
+
+Fecha de confirmación: 2026-12-13. Fuente: confirmación explícita del responsable del proyecto de que realizó las validaciones manuales restantes y solicita registrarlas como OK. La aceptación se registra como reportada por el usuario, no como una nueva ejecución independiente del agente.
+
+| Hito | Alcance de la aceptación manual confirmada | Resultado |
+|---|---|---|
+| H0 / H0.D | Autenticación con API key y plan ChatGPT, streaming, tool calling, gestión de credenciales, errores y recuperación | OK reportado |
+| H0.5 | Onboarding, conversación, perfiles, diagnóstico, cancelación y UX | OK reportado |
+| H1 | Agent loop, tool calls, límites y cancelación | OK reportado |
+| H2 | Workspace, lectura, edición, aprobaciones, shell y controles de seguridad documentados | OK reportado |
+| H3 | Persistencia, reanudación, cierre ordenado, Recovery Center y Recovery Context | OK reportado |
+| H4 | Instrucciones de proyecto, presupuesto de contexto, compactación durable y caché con proveedor real | OK reportado |
+
+Evidencia automatizada independiente: [Go CI de main #35](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/49158754465), commit `d1e00decfd8a15155312a71ddc70f37891bc8a64`, resultado success en Linux, Windows y macOS. [PR H4 #12](https://github.com/lucasjaviluna/your-gear-v2/pull/12) mergeado.
+
+La confirmación manual es global: no se suministraron logs, modelos, versiones de SO, matriz detallada por escenario/modalidad/plataforma, ni valores de latencia o tokens. No se inventan esos datos ni se equipara la matriz automatizada a una matriz manual. Se cierra el pendiente de aceptación manual de H0–H4 según el responsable; las limitaciones técnicas conocidas y los procedimientos de regresión se mantienen. No se declara aceptación de H5–H14 ni aptitud de producción.

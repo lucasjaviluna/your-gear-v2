@@ -29,7 +29,7 @@ Desactivados por defecto. `/shell on` habilita el esquema; cada comando requiere
 - Listado/búsqueda: hasta 1.000 entradas; búsqueda hasta 16 niveles.
 - Argumentos de llamada de hasta 16 KiB, diff de hasta 64 KiB; comandos hasta 64 argumentos y 30 segundos.
 - Turno de workspace: 12 rondas, 10 llamadas, 5 minutos y límites de tokens/texto de H1. Los tokens se evalúan después de reportarlos, no limitan facturación previa.
-- No hay reintento automático ni Ctrl+R para turnos de workspace. Si hubo efectos y luego falla el turno, verificar el proyecto antes de reenviar. H3 añadirá persistencia/checkpoints; cancelar no revierte cambios aprobados.
+- No hay reintento automático ni Ctrl+R para turnos de workspace. Si hubo efectos y luego falla el turno, verificar el proyecto antes de reenviar. H3 incorpora persistencia/checkpoints; cancelar no revierte cambios aprobados.
 - El contexto se descarta al cambiar o desactivar el workspace; los resultados ya enviados a un modelo no pueden recuperarse.
 
 ## Aceptación manual
@@ -44,7 +44,7 @@ Usar una carpeta de prueba con archivos no sensibles. Desde la TUI:
 6. Desactivar shell y workspace. Confirmar que el modelo no conserva el historial de archivos para el siguiente turno.
 7. Repetir en Windows, Linux y macOS y con perfil API key y plan ChatGPT autorizados. Registrar modelo, modalidad, errores y resultados; no incluir secretos.
 
-Tests unitarios y de integración agregados; CI y pruebas reales pendientes.
+Tests unitarios y de integración agregados; CI de main #35 verde. **Resultado de aceptación (2026-12-13): OK**, según confirmación del responsable del proyecto. Ver [registro de aceptación H0–H4](quality.md#registro-de-aceptación-h0h4). Los procedimientos se conservan para futuras regresiones; no se dispone de un desglose de resultados por entorno.
 
 ## Contexto para seleccionar comandos
 

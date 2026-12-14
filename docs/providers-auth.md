@@ -6,7 +6,7 @@ Requisito: soportar API key y acceso por suscripción autorizado desde el Hito 0
 
 | Proveedor | API key | Suscripción / ruta |
 |---|---|---|
-| OpenAI | Responses API oficial implementada en H0.B, prueba real pendiente | Sign in with ChatGPT para OSS/local implementado en H0.C, prueba real pendiente |
+| OpenAI | Responses API oficial implementada en H0.B, aceptación manual OK (2026-12-13) | Sign in with ChatGPT para OSS/local implementado en H0.C, aceptación manual OK (2026-12-13) |
 | GitHub Copilot | BYOK según SDK | SDK oficial, motor externo opcional H5 |
 | Anthropic | API oficial | No ofrecer login Claude.ai de terceros; restricciones explícitas |
 | Gemini | API oficial, evaluar H5 | No comprometida; verificar autorización específica |
@@ -63,6 +63,9 @@ Seguí el [flujo del README](../README.md#usar-el-plan-de-chatgpt) con una cuent
 Ejecutá `gear test-tool --profile personal --model MODELO` para comprobar la función inocua y su resultado correlacionado. Registrá si el modelo y plan admiten la capacidad; un rechazo no demuestra que la ruta esté validada.
 
 ## Gate de aceptación H0
+
+**Resultado de aceptación (2026-12-13): OK**, según confirmación del responsable del proyecto. Ver [registro de aceptación H0–H4](quality.md#registro-de-aceptación-h0h4). Los procedimientos se conservan para futuras regresiones; no se dispone de un desglose de resultados por entorno.
+
 Validar con cuentas reales autorizadas, sin publicar credenciales:
 1. Inicio de sesión y conversación con streaming con API key.
 2. Inicio de sesión ChatGPT, consentimiento, persistencia y conversación con streaming sin API key configurada para ese perfil.
