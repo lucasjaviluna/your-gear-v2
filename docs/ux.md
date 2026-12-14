@@ -64,3 +64,7 @@ Recovery Center: aviso global al iniciar, apertura automática tras seleccionar 
 ## Aceptación H0.5–H4
 
 **Resultado de aceptación (2026-12-13): OK**, según confirmación del responsable del proyecto. Ver [registro de aceptación H0–H4](quality.md#registro-de-aceptación-h0h4). Los procedimientos se conservan para futuras regresiones; no se dispone de un desglose de resultados por entorno.
+
+## H5.A: perfiles adicionales
+
+El menú incluye creación de perfiles Anthropic y Ollama. Anthropic reutiliza el ingreso oculto, almacenamiento o modo efímero, diagnóstico y catálogo. Ollama tiene menú local sin ingreso de secretos, selección de modelos instalados y diagnóstico de servicio/modelo. La selección de catálogo cambia el modelo de la conversación, no el perfil guardado. El error de conexión permite volver o reintentar sin cambiar de proveedor.
