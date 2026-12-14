@@ -259,7 +259,11 @@ func (m *home) options() []string {
 		if m.profile.Mode == auth.ChatGPTMode {
 			return []string{"Elegir modelo y conversar", "Conectar en el navegador", "Solicitar permiso del plan", "Diagnóstico local", "Diagnóstico en línea", "Cerrar sesión"}
 		}
-		return []string{"Conversar con la API key guardada", "Guardar o cambiar API key", "Conversar con API key efímera", "Diagnóstico local", "Diagnóstico en línea", "Cerrar sesión"}
+		items := []string{"Conversar con la API key guardada", "Guardar o cambiar API key", "Conversar con API key efímera", "Diagnóstico local", "Diagnóstico en línea", "Cerrar sesión"}
+		if m.profile.Provider == auth.AnthropicProvider {
+			items = append(items, "Elegir modelo del catálogo")
+		}
+		return items
 	case modelList:
 		return m.models
 	}
@@ -336,6 +340,13 @@ func (m *home) choose() tea.Cmd {
 				status, err := m.actions.Doctor(ctx, p, online)
 				return homeResult{status: status, err: err}
 			})
+		case 6:
+			if p.Provider == auth.AnthropicProvider {
+				return m.work("Consultando modelos…", func(ctx context.Context, _ uint64) homeResult {
+					models, err := m.actions.Models(ctx, p)
+					return homeResult{models: models, err: err}
+				})
+			}
 		case 5:
 			return m.work("Cerrando sesión…", func(ctx context.Context, _ uint64) homeResult {
 				status, err := m.actions.Logout(ctx, p)
