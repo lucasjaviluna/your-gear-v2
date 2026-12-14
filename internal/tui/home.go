@@ -52,6 +52,8 @@ const (
 	modelList
 	newAPI
 	newPlan
+	newAnthropic
+	newOllama
 	apiSecret
 	temporarySecret
 )
@@ -168,7 +170,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.page, m.selected = modelList, 0
 		case m.page == profileList:
 			m.items = msg.profiles
-			m.selected = min(m.selected, len(m.items)+2)
+			m.selected = min(m.selected, len(m.items)+4)
 		}
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -188,7 +190,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.field.Reset()
 			switch m.page {
-			case profileMenu, newAPI, newPlan:
+			case profileMenu, newAPI, newPlan, newAnthropic, newOllama:
 				m.page, m.selected = profileList, 0
 				return m, m.refresh()
 			case modelList, apiSecret, temporarySecret:
@@ -247,10 +249,13 @@ func (m *home) options() []string {
 	case profileList:
 		items := []string{"Conversar con el simulador", "Crear perfil de API key", "Crear perfil de ChatGPT"}
 		for _, p := range m.items {
-			items = append(items, p.ID+" · "+p.Mode+" "+p.Model)
+			items = append(items, p.ID+" · "+p.Provider+" · "+p.Mode+" "+p.Model)
 		}
-		return items
+		return append(items, "Crear perfil Anthropic", "Crear perfil Ollama local")
 	case profileMenu:
+		if m.profile.Mode == auth.LocalMode {
+			return []string{"Conversar con modelo configurado", "Elegir modelo local", "Diagnóstico local", "Verificar servicio y modelo"}
+		}
 		if m.profile.Mode == auth.ChatGPTMode {
 			return []string{"Elegir modelo y conversar", "Conectar en el navegador", "Solicitar permiso del plan", "Diagnóstico local", "Diagnóstico en línea", "Cerrar sesión"}
 		}
@@ -273,7 +278,14 @@ func (m *home) choose() tea.Cmd {
 		case 2:
 			return m.edit(newPlan, false)
 		default:
-			m.profile = m.items[m.selected-3]
+			index := m.selected - 3
+			if index == len(m.items) {
+				return m.edit(newAnthropic, false)
+			}
+			if index == len(m.items)+1 {
+				return m.edit(newOllama, false)
+			}
+			m.profile = m.items[index]
 			m.page, m.selected = profileMenu, 0
 		}
 	case modelList:
@@ -283,6 +295,24 @@ func (m *home) choose() tea.Cmd {
 	case profileMenu:
 		p := m.profile
 		plan := p.Mode == auth.ChatGPTMode
+		if p.Mode == auth.LocalMode {
+			switch m.selected {
+			case 0:
+				return m.openProfile(p)
+			case 1:
+				return m.work("Consultando modelos locales…", func(ctx context.Context, _ uint64) homeResult {
+					models, err := m.actions.Models(ctx, p)
+					return homeResult{models: models, err: err}
+				})
+			case 2, 3:
+				online := m.selected == 3
+				return m.work("Verificando Ollama…", func(ctx context.Context, _ uint64) homeResult {
+					status, err := m.actions.Doctor(ctx, p, online)
+					return homeResult{status: status, err: err}
+				})
+			}
+			return nil
+		}
 		switch m.selected {
 		case 0:
 			if !plan {
@@ -340,14 +370,19 @@ func (m *home) submit() tea.Cmd {
 		m.page = profileMenu
 		return m.connect(m.profile, value, ephemeral, false)
 	}
-	if m.page == newAPI && !m.modelField {
+	if (m.page == newAPI || m.page == newAnthropic || m.page == newOllama) && !m.modelField {
 		m.id, m.modelField = value, true
 		m.field.Reset()
 		return nil
 	}
 	id, model, mode := value, "", auth.ChatGPTMode
-	if m.page == newAPI {
+	switch m.page {
+	case newAPI:
 		id, model, mode = m.id, value, auth.APIKeyMode
+	case newAnthropic:
+		id, model, mode = m.id, value, auth.AnthropicProvider
+	case newOllama:
+		id, model, mode = m.id, value, auth.OllamaProvider
 	}
 	return m.work("Creando perfil…", func(ctx context.Context, _ uint64) homeResult {
 		p, err := m.actions.Create(ctx, id, model, mode)
@@ -390,7 +425,7 @@ func (m *home) View() tea.View {
 	}
 	var cursor *tea.Cursor
 	if m.page == profileMenu || m.page == modelList || m.page >= apiSecret {
-		lines = append(lines, m.profile.ID+" · "+m.profile.Mode+" "+m.profile.Model)
+		lines = append(lines, m.profile.ID+" · "+m.profile.Provider+" · "+m.profile.Mode+" "+m.profile.Model)
 	}
 	if m.status != "" {
 		lines = append(lines, ansi.Wrap(m.status, m.width, ""))
@@ -401,7 +436,7 @@ func (m *home) View() tea.View {
 	if m.cancel == nil && m.page >= newAPI {
 		label := "Nombre del perfil"
 		if m.modelField {
-			label = "Modelo de OpenAI"
+			label = "Identificador exacto del modelo"
 		}
 		if m.page >= apiSecret {
 			label = "API key (entrada oculta)"
