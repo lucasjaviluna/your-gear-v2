@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: H0.A implementa la CLI, la TUI mínima y el proveedor simulado. H0.B agrega perfiles locales, keyring nativo y OpenAI Responses por API key. H0.C incorpora OAuth de ChatGPT, diagnóstico, catálogo por cuenta y persistencia cifrada de sesiones. Los contratos y componentes restantes describen el diseño objetivo. [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
+Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. Los componentes de H5–H14 describen diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |
@@ -108,3 +108,7 @@ YG2 posee `SessionStore` y su SQLite operacional; YTK posee su SQLite/FTS5 de me
 El cierre del runtime usa `agent.Completion` como señal independiente de la entrega de eventos. La composición TUI cancela y espera hasta 10 s antes de cerrar SQLite y su lock, incluso si la UI ya terminó. El contexto de persistencia final no hereda la cancelación del turno; el fallo se informa y la recuperación posterior conserva checkpoints confirmados.
 
 Recovery Center consume `PendingCount`, `List`, `Recovery` y `Archive` del SessionStore. `RecoveryContext` reconstruye la cadena incompleta acotada del journal; `recovering` conserva la revisión entre arranques. Datos históricos se adjuntan como JSON al mensaje de usuario únicamente al continuar; la política developer es estática. El historial parcial no se transforma en llamadas ejecutables. Archivo reversible conserva evidencia.
+
+## H4: contexto
+
+La preparación por turno incorpora instrucciones de proyecto con alcance explícito, presupuesto local aproximado, compactación de turnos confirmados y extractos durables en SQLite. El historial original se conserva. El uso de caché reportado por el proveedor se muestra separado de las estimaciones locales. Ver [evidencia H4](roadmap.md#evidencia-h4).
