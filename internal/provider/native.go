@@ -474,7 +474,7 @@ func readOllama(reader io.Reader, allowed, required bool, emit func(Event) bool)
 			Message struct {
 				Content  string `json:"content"`
 				Thinking string `json:"thinking"`
-				Calls   []struct {
+				Calls    []struct {
 					Function struct {
 						Name      string          `json:"name"`
 						Arguments json.RawMessage `json:"arguments"`
