@@ -337,6 +337,7 @@ func readAnthropic(reader io.Reader, allowed, required bool, emit func(Event) bo
 		kind    string
 	}
 	var active *block
+	var activeIndex, nextIndex int
 	var calls []agent.ToolCall
 	var usage nativeUsage
 	var text, started bool
@@ -350,6 +351,7 @@ func readAnthropic(reader io.Reader, allowed, required bool, emit func(Event) bo
 		}
 		var e struct {
 			Type    string `json:"type"`
+			Index   int    `json:"index"`
 			Message struct {
 				Usage nativeUsage `json:"usage"`
 			} `json:"message"`
@@ -378,10 +380,12 @@ func readAnthropic(reader io.Reader, allowed, required bool, emit func(Event) bo
 			}
 			started, usage = true, e.Message.Usage
 		case "content_block_start":
-			if !started || active != nil {
+			if !started || active != nil || e.Index != nextIndex {
 				return errors.New("bloque Anthropic fuera de secuencia")
 			}
 			active = &block{kind: e.Content.Type}
+			activeIndex = e.Index
+			nextIndex++
 			switch active.kind {
 			case "text":
 				if e.Content.Text != "" {
@@ -396,7 +400,7 @@ func readAnthropic(reader io.Reader, allowed, required bool, emit func(Event) bo
 				return errors.New("bloque Anthropic no compatible; elegí un modelo sin razonamiento obligatorio")
 			}
 		case "content_block_delta":
-			if active == nil {
+			if active == nil || activeIndex != e.Index {
 				return errors.New("delta Anthropic sin bloque")
 			}
 			switch {
@@ -416,7 +420,7 @@ func readAnthropic(reader io.Reader, allowed, required bool, emit func(Event) bo
 				return errors.New("delta Anthropic no compatible")
 			}
 		case "content_block_stop":
-			if active == nil {
+			if active == nil || activeIndex != e.Index {
 				return errors.New("fin de bloque Anthropic inesperado")
 			}
 			if active.kind == "tool_use" {
@@ -436,6 +440,12 @@ func readAnthropic(reader io.Reader, allowed, required bool, emit func(Event) bo
 			}
 			if e.Usage.Input != nil {
 				usage.Input = e.Usage.Input
+			}
+			if e.Usage.Read != nil {
+				usage.Read = e.Usage.Read
+			}
+			if e.Usage.Creation != nil {
+				usage.Creation = e.Usage.Creation
 			}
 		case "message_stop":
 			if !started || active != nil || (reason != "end_turn" && reason != "tool_use" && reason != "stop_sequence") || (reason == "tool_use") != (len(calls) > 0) {
@@ -462,7 +472,8 @@ func readOllama(reader io.Reader, allowed, required bool, emit func(Event) bool)
 			Input   *int64 `json:"prompt_eval_count"`
 			Output  *int64 `json:"eval_count"`
 			Message struct {
-				Content string `json:"content"`
+				Content  string `json:"content"`
+				Thinking string `json:"thinking"`
 				Calls   []struct {
 					Function struct {
 						Name      string          `json:"name"`
@@ -473,6 +484,9 @@ func readOllama(reader io.Reader, allowed, required bool, emit func(Event) bool)
 		}
 		if json.Unmarshal(scanner.Bytes(), &e) != nil || e.Error != "" {
 			return errors.New("respuesta Ollama inválida o error del servicio")
+		}
+		if e.Message.Thinking != "" {
+			return errors.New("modelo Ollama con razonamiento no compatible; elegí uno sin razonamiento obligatorio")
 		}
 		if e.Message.Content != "" {
 			text = true
@@ -516,9 +530,12 @@ func (p *MessagesAPI) ToolSpike(ctx context.Context, emit func(string)) error {
 		return errors.New("llamada de prueba inválida")
 	}
 	history = append(history, Message{Role: agent.Assistant, Text: text.String(), Calls: calls}, Message{Role: agent.Tool, Result: &agent.ToolResult{CallID: calls[0].ID, Output: "GEAR_TEST_OK"}})
-	for e := range p.Stream(ctx, history) {
+	for e := range p.StreamTools(ctx, history, []agent.ToolSpec{spec}, false) {
 		if e.Err != nil {
 			return e.Err
+		}
+		if len(e.Calls) != 0 {
+			return errors.New("el modelo solicitó otra herramienta durante la respuesta final")
 		}
 		if e.Text != "" {
 			emit(e.Text)
