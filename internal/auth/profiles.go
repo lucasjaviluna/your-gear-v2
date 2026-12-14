@@ -18,9 +18,12 @@ import (
 )
 
 const (
-	OpenAIProvider = "openai"
-	APIKeyMode     = "api-key"
-	ChatGPTMode    = "chatgpt"
+	OpenAIProvider    = "openai"
+	AnthropicProvider = "anthropic"
+	OllamaProvider    = "ollama"
+	APIKeyMode        = "api-key"
+	ChatGPTMode       = "chatgpt"
+	LocalMode         = "local"
 )
 
 var (
@@ -41,13 +44,33 @@ func (p Profile) validate() error {
 	if !profileID.MatchString(p.ID) {
 		return errors.New("el perfil debe empezar con una letra minúscula y usar hasta 32 letras minúsculas, dígitos o guiones")
 	}
-	if p.Provider != OpenAIProvider || (p.Mode != APIKeyMode && p.Mode != ChatGPTMode) {
+	if !((p.Provider == OpenAIProvider && (p.Mode == APIKeyMode || p.Mode == ChatGPTMode)) ||
+		(p.Provider == AnthropicProvider && p.Mode == APIKeyMode) ||
+		(p.Provider == OllamaProvider && p.Mode == LocalMode)) {
 		return errors.New("el proveedor o la modalidad del perfil no están disponibles")
 	}
+	if p.Mode == LocalMode {
+		if !IsOllamaModelID(p.Model) {
+			return errors.New("indicá un modelo local válido con --model")
+		}
+		return nil
+	}
 	if (p.Mode == APIKeyMode || p.Model != "") && !IsModelID(p.Model) {
-		return errors.New("indicá un identificador de modelo de OpenAI válido con --model")
+		return errors.New("indicá un identificador de modelo válido con --model")
 	}
 	return nil
+}
+
+func IsOllamaModelID(model string) bool {
+	if len(model) > 200 || strings.Contains(model, "..") {
+		return false
+	}
+	for _, part := range strings.Split(model, "/") {
+		if !IsModelID(part) {
+			return false
+		}
+	}
+	return true
 }
 
 func IsModelID(model string) bool {
@@ -67,15 +90,23 @@ func UserProfiles() (Profiles, error) {
 }
 
 func (s Profiles) AddOpenAI(ctx context.Context, id, model string) (Profile, error) {
-	return s.add(ctx, id, model, APIKeyMode)
+	return s.add(ctx, id, model, OpenAIProvider, APIKeyMode)
 }
 
 func (s Profiles) AddChatGPT(ctx context.Context, id, model string) (Profile, error) {
-	return s.add(ctx, id, model, ChatGPTMode)
+	return s.add(ctx, id, model, OpenAIProvider, ChatGPTMode)
 }
 
-func (s Profiles) add(ctx context.Context, id, model, mode string) (Profile, error) {
-	p := Profile{ID: id, Provider: OpenAIProvider, Mode: mode, Model: model, CredentialRef: rand.Text()}
+func (s Profiles) AddAnthropic(ctx context.Context, id, model string) (Profile, error) {
+	return s.add(ctx, id, model, AnthropicProvider, APIKeyMode)
+}
+
+func (s Profiles) AddOllama(ctx context.Context, id, model string) (Profile, error) {
+	return s.add(ctx, id, model, OllamaProvider, LocalMode)
+}
+
+func (s Profiles) add(ctx context.Context, id, model, provider, mode string) (Profile, error) {
+	p := Profile{ID: id, Provider: provider, Mode: mode, Model: model, CredentialRef: rand.Text()}
 	if err := p.validate(); err != nil {
 		return Profile{}, err
 	}
