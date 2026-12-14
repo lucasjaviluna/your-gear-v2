@@ -64,7 +64,7 @@ func commands(d dependencies) *cobra.Command {
 	var model string
 	root := &cobra.Command{
 		Use:           "gear",
-		Short:         "Abrí Your Gear con el simulador o un perfil de OpenAI",
+		Short:         "Abrí Your Gear con el simulador o un perfil de modelo",
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -109,14 +109,14 @@ func commands(d dependencies) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			identity := fmt.Sprintf("OpenAI · API key · %s · %s", profile.ID, profile.Model)
+			identity := apiIdentity(profile)
 			if ephemeral {
 				identity += " · Efímera"
 			}
 			return d.runTUI(ctx, source, identity, true, input, output)
 		},
 	}
-	root.Flags().StringVar(&profileID, "profile", "", "Perfil de OpenAI para esta ejecución")
+	root.Flags().StringVar(&profileID, "profile", "", "Perfil para esta ejecución")
 	root.Flags().BoolVar(&ephemeral, "ephemeral", false, "Ingresar una API key para esta ejecución, sin usar el keyring")
 	root.Flags().StringVar(&model, "model", "", "Modelo de ChatGPT para esta ejecución")
 	root.AddCommand(d.profileCommands(), d.loginCommand(), d.logoutCommand(), d.modelsCommand(), d.doctorCommand(), d.toolSpikeCommand())
