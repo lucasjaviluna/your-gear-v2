@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0.A–C, H0.5, H1 y H2 tienen implementación; las pruebas manuales y la aceptación formal siguen pendientes. El spike H0.D no sustituye el gate de autenticación.
+**Estado:** H0, H0.5 y H1–H4 implementados y mergeados, con aceptación manual OK confirmada por el responsable el 2026-12-13. CI de main #35 verde en Linux, Windows y macOS. Próximo hito: H5 (proveedores). [Registro de aceptación](docs/quality.md#registro-de-aceptación-h0h4).
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
@@ -62,7 +62,7 @@ Cada turno tiene un máximo de cuatro solicitudes de modelo, cuatro llamadas, ci
 
 Con un perfil configurado, ejecutá `gear test-tool --profile trabajo` para API key, o `gear test-tool --profile personal --model MODELO` para ChatGPT. La prueba hace dos solicitudes con streaming y usa consumo de la modalidad seleccionada. Solicita una única función inocua que devuelve `GEAR_TEST_OK`, envía ese resultado asociado a la llamada y muestra la respuesta final. El mensaje «Prueba de herramienta completada» confirma que ambas respuestas terminaron; verificá también el resultado mostrado. Para API key se admite `--ephemeral`. Esta prueba aislada sigue disponible para diagnosticar el transporte independientemente del motor.
 
-La aceptación real de ambas modalidades todavía está pendiente; seguí el [gate de autenticación](docs/providers-auth.md#gate-de-aceptación-h0) y registrá los resultados sin secretos.
+La aceptación real de ambas modalidades fue confirmada como OK el 2026-12-13; para regresiones, seguí el [gate de autenticación](docs/providers-auth.md#gate-de-aceptación-h0) y registrá los resultados sin secretos.
 
 ## Trabajar sobre un proyecto (H2)
 
@@ -82,6 +82,10 @@ Gear informa al modelo la plataforma, arquitectura, raíz lógica, permisos y no
 Dentro de una conversación, enviá `/sessions` para seleccionar una sesión del perfil/modelo actual. `/new` comienza otra, `/session` muestra el último turno, `/review` confirma que revisaste una interrupción y `/session doctor` comprueba SQLite. Al restaurar, volvé a habilitar el workspace original y shell si los necesitás. No se reejecutan operaciones anteriores.
 
 El almacén está fuera del proyecto en el directorio de configuración del usuario, bajo `your-gear/session-store/sessions.sqlite`. No depende de YTK. Contiene conversaciones y resultados potencialmente sensibles, sin cifrado de aplicación. Consultá [sesiones](docs/sessions.md) para límites, recuperación y eliminación.
+
+## Gestión de contexto (H4)
+
+Gear carga las instrucciones `AGENTS.md` del proyecto y permite indicar el alcance con `/context dir RUTA_RELATIVA` en la primera línea, seguido por la tarea. `/compact` solicita compactación en el siguiente envío; `/compact auto on|off` conserva la preferencia local. El historial completo se mantiene en SQLite. El presupuesto por bytes es aproximado y las métricas de caché se muestran cuando el proveedor las reporta. Ver [roadmap H4](docs/roadmap.md#evidencia-h4).
 
 ## Dirección
 
@@ -109,6 +113,6 @@ Referencia educativa: [Build Your Own Coding Agent](https://www.byoharness.dev/)
 
 ## Contribución y estado
 
-Cada incremento tendrá un PR, pruebas reproducibles y actualización del roadmap cuando corresponda. H0.D mantiene pendiente la aceptación con cuentas reales. H0.5 desarrollará la TUI para las capacidades existentes antes de H1; cada hito posterior ampliará la interfaz para sus propias funciones.
+Cada incremento tendrá un PR, pruebas reproducibles y actualización del roadmap cuando corresponda. H0.D y H0.5 tienen aceptación manual OK confirmada. Cada hito posterior ampliará la interfaz para sus propias funciones.
 
 **Recovery Center:** al iniciar, Gear notifica sesiones pendientes y abre el selector al elegir la identidad original. F2 o `/recovery` permiten volver; revisar, continuar, consultar en solo lectura o archivar sin borrar. El Recovery Context recupera evidencia acotada del turno parcial solo al enviar una nueva instrucción explícita. Ver [sesiones](docs/sessions.md).
