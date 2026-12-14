@@ -8,7 +8,7 @@ Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK conf
 | Core | Go, context.Context, goroutines, channels, standard library |
 | CLI | Cobra |
 | TUI | Bubble Tea, Bubbles, Lip Gloss |
-| Modelos | OpenAI Go SDK / transporte oficial según auth; Anthropic Go SDK; Ollama HTTP |
+| Modelos | OpenAI Go SDK / transporte oficial según auth; Anthropic Messages HTTP/SSE; Ollama HTTP/NDJSON |
 | Motores externos | SDK oficial de Copilot y adaptadores explícitos, opcionales |
 | Auth | API keys, OAuth 2.0/PKCE cuando corresponda, keyring OS |
 | Persistencia | SQLite propia de YG2, `database/sql`; preferencia `modernc.org/sqlite` (versión por validar en H3.A), migraciones versionadas |
@@ -112,3 +112,7 @@ Recovery Center consume `PendingCount`, `List`, `Recovery` y `Archive` del Sessi
 ## H4: contexto
 
 La preparación por turno incorpora instrucciones de proyecto con alcance explícito, presupuesto local aproximado, compactación de turnos confirmados y extractos durables en SQLite. El historial original se conserva. El uso de caché reportado por el proveedor se muestra separado de las estimaciones locales. Ver [evidencia H4](roadmap.md#evidencia-h4).
+
+## H5.A: proveedores nativos
+
+`internal/provider/native.go` adapta ambos protocolos al contrato existente de streaming y tools. La selección se realiza por proveedor/modalidad del perfil en `cmd/gear`; no modifica el runtime ni el almacenamiento. Se reutiliza el keyring mediante referencias aleatorias de perfil, Ollama nunca consulta credenciales y la identidad visible incorpora proveedor/modelo. Se eligió HTTP estándar para evitar una nueva dependencia y mantener control del transporte. La preservación de bloques de razonamiento opacos queda fuera del contrato inicial.
