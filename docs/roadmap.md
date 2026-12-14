@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-13. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C, H2.A–C y H3.A–C están mergeados. El usuario informó resultados satisfactorios de la prueba manual de sesiones; la aceptación completa y las pruebas restantes por modalidad y plataforma siguen pendientes. H4–H14 están pendientes de implementación.
+Actualizado: 2026-12-13. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. CI de main #35 verde en Linux, Windows y macOS. H5–H14 pendientes de implementación. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -8,7 +8,7 @@ H4 lee el `AGENTS.md` raíz. En un workspace habilitado, la primera línea `/con
 
 Cerca del límite prepara un extracto de turnos confirmados y conserva el historial completo. Al reabrir reutiliza el último extracto de un turno completado. `/compact` solicita un extracto en el siguiente envío y `/compact auto on|off` guarda la preferencia en SQLite para la identidad seleccionada.
 
-La TUI muestra tokens de caché cuando el proveedor los reporta. Para evaluar el comportamiento real, usar un perfil autorizado, enviar dos solicitudes cuyo prefijo largo se mantenga estable y registrar modelo, modalidad, tokens de entrada, tokens de caché y latencia. Repetir con un prefijo modificado. Registrar por separado cero reportado y ausencia de medición. La prueba con cuenta real queda pendiente. Ver la [guía de caché de OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching).
+La TUI muestra tokens de caché cuando el proveedor los reporta. Para evaluar el comportamiento real, usar un perfil autorizado, enviar dos solicitudes cuyo prefijo largo se mantenga estable y registrar modelo, modalidad, tokens de entrada, tokens de caché y latencia. Repetir con un prefijo modificado. Registrar por separado cero reportado y ausencia de medición. La validación manual de caché fue confirmada como OK el 2026-12-13; no se aportaron valores de tokens ni latencia. Ver la [guía de caché de OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching).
 
 | Hito | Incrementos / entregables | Criterios de aceptación / evidencia |
 |---|---|---|
@@ -48,35 +48,30 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 **Aceptación:** recorridos completos para simulador, API key y ChatGPT sin cambiar silenciosamente de modalidad o costo; cancelación y reintento sin corromper estado; texto y controles utilizables en terminales pequeñas; pruebas automatizadas de estados y navegación y pruebas manuales documentadas en Windows, Linux y macOS, incluidas restauración de terminal y accesibilidad básica. Registrar evidencia real por modalidad sin secretos y distinguir pruebas pendientes o no disponibles. Las pruebas reales restantes de H0.D mantienen sus propios criterios.
 
 ## Próximo paso
-Completar la validación manual de H0.5 y avanzar en paralelo con la validación real restante de H0.D, que cubre autenticación, streaming y tool calling.
 
-H1.A–C incorporan contratos, loop en la TUI, diagnóstico opt-in, llamadas y resultados correlacionados, cancelación y límites. Pendiente: CI, prueba manual con simulador y perfiles reales, y el gate previo de H0.D/H0.5.
-
-H0.5.A–C incorporan conversación multilínea, menú de perfiles, conexión y diagnóstico en la TUI. Hay evidencia manual reportada de conversación en PowerShell y del cursor en Git Bash con `winpty`. Queda pendiente validar el recorrido completo de perfiles con cuentas reales y realizar las pruebas manuales de Linux y macOS.
-
-El spike aislado `gear test-tool` implementa una función inocua y su resultado correlacionado en dos solicitudes de streaming. Los fixtures HTTPS comprueban ambas configuraciones de transporte. El usuario informó una ejecución exitosa con una cuenta real del plan ChatGPT y el modelo `gpt-6-luna`: la respuesta mostró `GEAR_TEST_OK` y el comando confirmó la finalización. Es evidencia de ese recorrido, no de todo el gate. Quedan pendientes la prueba real de API key y los demás escenarios de autenticación y recuperación. H0.D no está aceptado.
+H5.A: integrar Anthropic API y Ollama con pruebas contractuales, integración TUI y smoke tests autorizados. H0–H4 tienen aceptación manual OK reportada por el responsable del proyecto y CI verde de main. Mantener los procedimientos como pruebas de regresión; no inferir métricas no suministradas.
 
 ## Evidencia H0.A
 
 La CI ejecuta formato, vet, tests, compilación y ayuda de la CLI en Windows, Linux y macOS. Linux y macOS ejecutan también el detector de carreras. Los tests cubren streaming, cancelación, eventos tardíos y ejecución sin terminal. El [README](../README.md#probar-con-el-proveedor-simulado) documenta cómo probar el flujo interactivo.
 
-La prueba con el ejecutable en una pseudoterminal de Windows comprobó que los fragmentos aparecen antes de la finalización, Esc cancela el turno, el siguiente turno puede completarse y Ctrl+C restaura los modos de la consola al salir. La prueba interactiva en Linux y macOS queda pendiente.
+La prueba con el ejecutable en una pseudoterminal de Windows comprobó que los fragmentos aparecen antes de la finalización, Esc cancela el turno, el siguiente turno puede completarse y Ctrl+C restaura los modos de la consola al salir. La aceptación manual restante fue confirmada globalmente como OK el 2026-12-13.
 
 ## Evidencia H0.B
 
-Los tests con un servidor HTTPS local y credenciales sintéticas cubren validación del modelo, modalidad explícita, streaming y uso reportado, cancelación, HTTP 401/404/429 y finalización incompleta. Las pruebas de CLI cubren alta, listado, rotación fallida, logout y uso efímero sin leer ni escribir el keyring. En Windows, la prueba nativa con Credential Manager verificó guardado, lectura, rotación y eliminación de una credencial sintética; la pseudoterminal verificó el ingreso oculto, cancelación y restauración de la consola. La aceptación con una cuenta OpenAI autorizada sigue el [procedimiento de auth](providers-auth.md#prueba-real-de-api-key).
+Los tests con un servidor HTTPS local y credenciales sintéticas cubren validación del modelo, modalidad explícita, streaming y uso reportado, cancelación, HTTP 401/404/429 y finalización incompleta. Las pruebas de CLI cubren alta, listado, rotación fallida, logout y uso efímero sin leer ni escribir el keyring. En Windows, la prueba nativa con Credential Manager verificó guardado, lectura, rotación y eliminación de una credencial sintética; la pseudoterminal verificó el ingreso oculto, cancelación y restauración de la consola. La aceptación con una cuenta OpenAI autorizada fue confirmada como OK el 2026-12-13; conservar el [procedimiento de auth](providers-auth.md#prueba-real-de-api-key).
 
 ## Evidencia H0.C
 
-Las pruebas con un servidor OAuth/HTTPS local y un JWKS de prueba verifican registro, state, PKCE, firma y nonce, continuidad de identidad, permiso ausente, rotación concurrente, revocación y almacenamiento cifrado. El transporte del plan tiene pruebas de catálogo, cuerpo de Responses y diagnósticos de admisión. En Windows se comprobó el diagnóstico de un perfil sin vincular y la lectura de una sesión sintética cifrada con una llave de Credential Manager. La prueba con cuenta ChatGPT real sigue en [H0.D](providers-auth.md#prueba-real-del-plan).
+Las pruebas con un servidor OAuth/HTTPS local y un JWKS de prueba verifican registro, state, PKCE, firma y nonce, continuidad de identidad, permiso ausente, rotación concurrente, revocación y almacenamiento cifrado. El transporte del plan tiene pruebas de catálogo, cuerpo de Responses y diagnósticos de admisión. En Windows se comprobó el diagnóstico de un perfil sin vincular y la lectura de una sesión sintética cifrada con una llave de Credential Manager. La prueba con cuenta ChatGPT real fue confirmada como OK; ver [H0.D](providers-auth.md#prueba-real-del-plan).
 
 ## Evidencia H1
 
-Se agregan pruebas de múltiples rondas, correlación, rechazo de llamadas inesperadas, límites, timeout, conversación TUI y fixtures HTTPS en ambas modalidades. CI pendiente. Aceptación manual: abrir Gear, enviar un mensaje normal, ejecutar `/test-tool`, verificar solicitud, resultado y respuesta final, enviar otro mensaje, cancelar un turno y comprobar que el siguiente funciona. Repetir con simulador, API key y ChatGPT sin cambiar modalidad. Registrar modelo, modalidad, uso y errores sin secretos. H2 añade herramientas reales.
+Se agregan pruebas de múltiples rondas, correlación, rechazo de llamadas inesperadas, límites, timeout, conversación TUI y fixtures HTTPS en ambas modalidades. CI de main verde; aceptación manual OK confirmada el 2026-12-13. Procedimiento de regresión: abrir Gear, enviar un mensaje normal, ejecutar `/test-tool`, verificar solicitud, resultado y respuesta final, enviar otro mensaje, cancelar un turno y comprobar que el siguiente funciona. Repetir con simulador, API key y ChatGPT sin cambiar modalidad. Registrar modelo, modalidad, uso y errores sin secretos. H2 añade herramientas reales.
 
 ## Evidencia H2
 
-H2.A: lectura/listado/búsqueda acotados a workspace explícito. H2.B: creación y edición de archivos con diff, decisión individual y verificación de cambios concurrentes. H2.C: ejecución de comandos opt-in, aprobación, límites de salida y timeout, controles de ruta y cancelación. Tests de autorización, rutas, symlinks, snapshots, argumentos, entorno, salida, timeout y TUI incorporados. CI y recorrido manual pendientes. Ver [herramientas y seguridad](tools-security.md), incluyendo limitaciones de aislamiento de shell, Windows y concurrencia externa. H3 (sesiones) es el próximo hito de desarrollo tras revisión de H2. El contexto de plataforma se agrega a cada solicitud de workspace sin persistirlo como historial; el inventario de ejecutables solo se consulta con shell habilitado.
+H2.A: lectura/listado/búsqueda acotados a workspace explícito. H2.B: creación y edición de archivos con diff, decisión individual y verificación de cambios concurrentes. H2.C: ejecución de comandos opt-in, aprobación, límites de salida y timeout, controles de ruta y cancelación. Tests de autorización, rutas, symlinks, snapshots, argumentos, entorno, salida, timeout y TUI incorporados. CI de main verde y recorrido manual OK confirmado el 2026-12-13. Ver [herramientas y seguridad](tools-security.md), incluyendo limitaciones de aislamiento de shell, Windows y concurrencia externa. H3 y H4 ya están integrados. El contexto de plataforma se agrega a cada solicitud de workspace sin persistirlo como historial; el inventario de ejecutables solo se consulta con shell habilitado.
 
 ## H3 — Persistencia operacional independiente
 
@@ -90,8 +85,12 @@ La implementación de `MemoryConnector` y la asociación efectiva de sesiones YT
 
 ## Evidencia H3
 
-H3.A–C integrados en main mediante el PR #11. Incluye SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. El usuario informó que la prueba manual propuesta de sesiones y recuperación fue satisfactoria; no se detallaron todos los escenarios ni plataformas. `go test ./...` pasó en Windows. Las pruebas reales restantes por modalidad y plataforma siguen pendientes. Ver [sesiones](sessions.md). Próximo incremento de desarrollo: H4.A.
+H3.A–C integrados en main mediante el PR #11. Incluye SQLite propia (`modernc.org/sqlite` v1.58.0), migración v1, `SessionStore`, registro durable de eventos e intención antes de efectos, historial confirmado, selector y recuperación en TUI. Límite de una instancia escritora local por usuario; sin dependencia de YTK. Tests de reapertura, aislamiento, bloqueo, revisión, fallo de checkpoint y restauración sin replay. El responsable confirmó la aceptación manual de sesiones y recuperación como OK; no se aportó desglose de escenarios ni plataformas. `go test ./...` pasó en Windows. La confirmación global del 2026-12-13 incluye las validaciones manuales restantes. Ver [sesiones](sessions.md). H4 integrado por PR #12.
 
-H3.C incluye cierre ordenado: espera explícita de finalización del runtime y checkpoint antes de cerrar SQLite; cancelación por teclado y señales del proceso; fallback acotado ante worker no cooperativo y recuperación por checkpoints. Pruebas de cierre agregadas; aceptación manual pendiente.
+H3.C incluye cierre ordenado: espera explícita de finalización del runtime y checkpoint antes de cerrar SQLite; cancelación por teclado y señales del proceso; fallback acotado ante worker no cooperativo y recuperación por checkpoints. Pruebas de cierre agregadas; aceptación manual OK reportada el 2026-12-13.
 
-H3.C ampliado con Recovery Center visible al iniciar, selector diferenciado por estado, revisión navegable, solo lectura, archivo reversible y RecoveryContext estructurado y acotado. Continuación explícita con estado durable recovering; evidencia en mensaje de usuario, política fija del runtime y permisos nuevos. CI y aceptación manual de esta ampliación pendientes.
+H3.C ampliado con Recovery Center visible al iniciar, selector diferenciado por estado, revisión navegable, solo lectura, archivo reversible y RecoveryContext estructurado y acotado. Continuación explícita con estado durable recovering; evidencia en mensaje de usuario, política fija del runtime y permisos nuevos. CI de main verde y aceptación manual de esta ampliación OK reportada el 2026-12-13.
+
+## Evidencia H4
+
+H4.A–C integrados mediante PR #12: instrucciones de proyecto, presupuesto aproximado de contexto, compactación durable y métricas de caché cuando se informan. Aceptación manual OK confirmada por el responsable el 2026-12-13; CI de main #35 verde. No se suministraron valores numéricos de caché, tokens ni latencia. H5.A es el siguiente incremento de desarrollo.
