@@ -87,6 +87,23 @@ El almacén está fuera del proyecto en el directorio de configuración del usua
 
 Gear carga las instrucciones `AGENTS.md` del proyecto y permite indicar el alcance con `/context dir RUTA_RELATIVA` en la primera línea, seguido por la tarea. `/compact` solicita compactación en el siguiente envío; `/compact auto on|off` conserva la preferencia local. El historial completo se mantiene en SQLite. El presupuesto por bytes es aproximado y las métricas de caché se muestran cuando el proveedor las reporta. Ver [roadmap H4](docs/roadmap.md#evidencia-h4).
 
+## Proveedores Anthropic y Ollama (H5.A)
+
+Desde el menú inicial, elegí **Crear perfil Anthropic** o **Crear perfil Ollama local**. Ingresá un nombre y el identificador del modelo. Anthropic utiliza una API key guardada en el keyring o efímera; Ollama utiliza un servicio local ya instalado y un modelo descargado previamente, sin API key.
+
+```bash
+gear profiles add claude --provider anthropic --model MODELO
+gear login --profile claude
+gear models --profile claude
+gear --profile claude
+gear profiles add local --provider ollama --model MODELO_LOCAL
+gear doctor --profile local --online
+gear models --profile local
+gear --profile local
+```
+
+En ambos casos probá `/test-tool` y luego habilitá un workspace de prueba. La compatibilidad de herramientas depende del modelo. Ollama se limita a `http://127.0.0.1:11434`; no se instala ni descarga modelos automáticamente. Elegí un modelo de inferencia local (no un modelo cloud). No hay login de Claude por suscripción. Modelos que requieren conservar bloques opacos de razonamiento quedan fuera del alcance inicial. Ver [proveedores y aceptación H5.A](docs/providers-auth.md#h5a-anthropic-y-ollama).
+
 ## Dirección
 
 - Go, CLI y TUI nativas; UX desde el primer incremento.
