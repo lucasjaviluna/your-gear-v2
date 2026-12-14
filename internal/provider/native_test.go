@@ -6,15 +6,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 )
 
 func TestNativeAnthropicStreamAndToolCorrelation(t *testing.T) {
-	var requests int
+	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		requests++
+		number := requests.Add(1)
 		if req.Header.Get("x-api-key") != "synthetic-key" || req.Header.Get("anthropic-version") != "2023-06-01" || req.URL.Path != "/v1/messages" {
 			t.Error("wrong Anthropic request")
 		}
@@ -29,7 +30,7 @@ func TestNativeAnthropicStreamAndToolCorrelation(t *testing.T) {
 			}
 		}
 		send(`{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":0,"cache_read_input_tokens":2,"cache_creation_input_tokens":3}}}`)
-		if requests == 1 {
+		if number == 1 {
 			send(
 				`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call-1","name":"gear_test","input":{}}}`,
 				`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{"}}`,
@@ -54,8 +55,8 @@ func TestNativeAnthropicStreamAndToolCorrelation(t *testing.T) {
 	p := NewAnthropic("synthetic-key", "claude-test")
 	p.base, p.client = server.URL, server.Client()
 	var text strings.Builder
-	if err := p.ToolSpike(t.Context(), func(s string) { text.WriteString(s) }); err != nil || text.String() != "GEAR_TEST_OK" || requests != 2 {
-		t.Fatalf("spike: %v, %q, requests=%d", err, text.String(), requests)
+	if err := p.ToolSpike(t.Context(), func(s string) { text.WriteString(s) }); err != nil || text.String() != "GEAR_TEST_OK" || requests.Load() != 2 {
+		t.Fatalf("spike: %v, %q, requests=%d", err, text.String(), requests.Load())
 	}
 }
 
