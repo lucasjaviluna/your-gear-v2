@@ -82,9 +82,9 @@ func run(ctx context.Context, model string) error {
 	}
 	no := false
 	session, err := client.CreateSession(ctx, &copilot.SessionConfig{
-		Model:               model,
-		AvailableTools:      []string{},
-		EnableSessionStore:  &no,
+		Model:              model,
+		AvailableTools:     []string{},
+		EnableSessionStore: &no,
 		OnPermissionRequest: func(copilot.PermissionRequest, copilot.PermissionInvocation) (rpc.PermissionDecision, error) {
 			return &rpc.PermissionDecisionReject{}, nil
 		},
