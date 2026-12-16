@@ -49,7 +49,7 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-H5.A: integrar Anthropic API y Ollama con pruebas contractuales, integración TUI y smoke tests autorizados. H0–H4 tienen aceptación manual OK reportada por el responsable del proyecto y CI verde de main. Mantener los procedimientos como pruebas de regresión; no inferir métricas no suministradas.
+H5.A: integración de Anthropic API y Ollama implementada en rama de desarrollo; CI y smoke tests autorizados pendientes. H5.B sigue tras revisión. H0–H4 tienen aceptación manual OK reportada por el responsable del proyecto y CI verde de main. Mantener los procedimientos como pruebas de regresión; no inferir métricas no suministradas.
 
 ## Evidencia H0.A
 
@@ -94,3 +94,7 @@ H3.C ampliado con Recovery Center visible al iniciar, selector diferenciado por 
 ## Evidencia H4
 
 H4.A–C integrados mediante PR #12: instrucciones de proyecto, presupuesto aproximado de contexto, compactación durable y métricas de caché cuando se informan. Aceptación manual OK confirmada por el responsable el 2026-12-13; CI de main #35 verde. No se suministraron valores numéricos de caché, tokens ni latencia. H5.A es el siguiente incremento de desarrollo.
+
+## Evidencia H5.A
+
+Implementación propuesta: transportes nativos HTTP, SSE de Anthropic Messages y NDJSON de Ollama Chat, catálogo y diagnóstico, perfiles persistentes, keyring/efímero para Anthropic, modo local sin credenciales para Ollama, selector TUI, tool calling y uso reportado. Fixtures contractuales y pruebas de perfiles incluidas. CI de este incremento y smoke tests reales pendientes. Los modelos con razonamiento obligatorio no son compatibles con la representación de historial actual. H5.B y H5.C no se implementan en este incremento.

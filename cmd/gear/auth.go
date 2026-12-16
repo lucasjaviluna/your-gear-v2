@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/lucasjaviluna/your-gear-v2/internal/auth"
+	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
 	"github.com/spf13/cobra"
 )
 
@@ -12,9 +13,10 @@ func (d dependencies) profileCommands() *cobra.Command {
 	root := &cobra.Command{Use: "profiles", Short: "Administrá los perfiles locales"}
 	var model string
 	var chatgpt bool
+	var providerName string
 	add := &cobra.Command{
 		Use:   "add <perfil>",
-		Short: "Creá un perfil de OpenAI por API key o plan de ChatGPT",
+		Short: "Creá un perfil de OpenAI, ChatGPT, Anthropic u Ollama",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			profiles, err := d.profiles()
@@ -22,6 +24,9 @@ func (d dependencies) profileCommands() *cobra.Command {
 				return err
 			}
 			if chatgpt {
+				if providerName != auth.OpenAIProvider {
+					return errors.New("--chatgpt requiere el proveedor openai")
+				}
 				p, err := profiles.AddChatGPT(cmd.Context(), args[0], model)
 				if err != nil {
 					return err
@@ -29,15 +34,29 @@ func (d dependencies) profileCommands() *cobra.Command {
 				fmt.Fprintf(cmd.OutOrStdout(), "Perfil %s creado para ChatGPT. Usá gear login --profile %s.\n", p.ID, p.ID)
 				return nil
 			}
-			p, err := profiles.AddOpenAI(cmd.Context(), args[0], model)
+			var p auth.Profile
+			switch providerName {
+			case auth.OpenAIProvider:
+				p, err = profiles.AddOpenAI(cmd.Context(), args[0], model)
+			case auth.AnthropicProvider:
+				p, err = profiles.AddAnthropic(cmd.Context(), args[0], model)
+			case auth.OllamaProvider:
+				p, err = profiles.AddOllama(cmd.Context(), args[0], model)
+			default:
+				return errors.New("proveedor no disponible")
+			}
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Perfil %s creado para OpenAI / API key / %s. Usá gear login --profile %s.\n", p.ID, p.Model, p.ID)
+			fmt.Fprintf(cmd.OutOrStdout(), "Perfil %s creado para %s / %s / %s.\n", p.ID, p.Provider, p.Mode, p.Model)
+			if p.Mode == auth.APIKeyMode {
+				fmt.Fprintf(cmd.OutOrStdout(), "Usá gear login --profile %s.\n", p.ID)
+			}
 			return nil
 		},
 	}
-	add.Flags().StringVar(&model, "model", "", "Identificador exacto del modelo de OpenAI")
+	add.Flags().StringVar(&model, "model", "", "Identificador exacto del modelo")
+	add.Flags().StringVar(&providerName, "provider", auth.OpenAIProvider, "openai, anthropic u ollama")
 	add.Flags().BoolVar(&chatgpt, "chatgpt", false, "Vincular el perfil a un plan de ChatGPT")
 	list := &cobra.Command{
 		Use: "list", Short: "Mostrá los perfiles y modelos configurados", Args: cobra.NoArgs,
@@ -75,7 +94,7 @@ func (d dependencies) loginCommand() *cobra.Command {
 	var profileID string
 	var manual, consent bool
 	cmd := &cobra.Command{
-		Use: "login", Short: "Conectá el perfil con OpenAI o con el plan de ChatGPT", Args: cobra.NoArgs,
+		Use: "login", Short: "Conectá el perfil de API key o plan de ChatGPT", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := d.getProfile(profileID)
 			if err != nil {
@@ -84,6 +103,9 @@ func (d dependencies) loginCommand() *cobra.Command {
 			if p.Mode == auth.ChatGPTMode {
 				return d.loginChatGPT(cmd, p, manual, consent)
 			}
+			if p.Mode == auth.LocalMode {
+				return errors.New("Ollama local no requiere login; usá gear doctor --online")
+			}
 			if manual || consent {
 				return errors.New("--no-browser y --consent están disponibles para perfiles de ChatGPT")
 			}
@@ -91,7 +113,7 @@ func (d dependencies) loginCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := d.openai(key, p.Model).Validate(cmd.Context()); err != nil {
+			if err := d.apiSource(p, key).Validate(cmd.Context()); err != nil {
 				return err
 			}
 			if err := cmd.Context().Err(); err != nil {
@@ -122,10 +144,13 @@ func (d dependencies) logoutCommand() *cobra.Command {
 			if p.Mode == auth.ChatGPTMode {
 				return d.logoutChatGPT(cmd, p)
 			}
+			if p.Mode == auth.LocalMode {
+				return errors.New("Ollama local no tiene credenciales para eliminar")
+			}
 			if err := d.keys.Delete(p.CredentialRef); err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Credencial local eliminada para %s. Para revocarla en OpenAI, usá el panel del proyecto.\n", p.ID)
+			fmt.Fprintf(cmd.OutOrStdout(), "Credencial local eliminada para %s. Para revocarla, usá el panel del proveedor.\n", p.ID)
 			return nil
 		},
 	}
@@ -139,12 +164,19 @@ func requireProfile(cmd *cobra.Command, id *string) {
 }
 
 func (d dependencies) openProfile(cmd *cobra.Command, p auth.Profile, ephemeral bool) (openAISession, error) {
+	if p.Mode == auth.LocalMode {
+		if ephemeral {
+			return nil, errors.New("Ollama local no usa API key")
+		}
+		source := provider.NewOllama(p.Model)
+		return source, source.Validate(cmd.Context())
+	}
 	if ephemeral {
 		key, err := d.promptKey(cmd, p, "Usar la API key solo en esta ejecución")
 		if err != nil {
 			return nil, err
 		}
-		source := d.openai(key, p.Model)
+		source := d.apiSource(p, key)
 		if err := source.Validate(cmd.Context()); err != nil {
 			return nil, err
 		}
@@ -154,7 +186,7 @@ func (d dependencies) openProfile(cmd *cobra.Command, p auth.Profile, ephemeral 
 	if err != nil {
 		return nil, err
 	}
-	return d.openai(key, p.Model), nil
+	return d.apiSource(p, key), nil
 }
 
 func (d dependencies) promptKey(cmd *cobra.Command, p auth.Profile, purpose string) (string, error) {
@@ -162,10 +194,17 @@ func (d dependencies) promptKey(cmd *cobra.Command, p auth.Profile, purpose stri
 	if !d.terminal(input) || !d.terminal(output) {
 		return "", terminalRequired("el ingreso de API key requiere una terminal interactiva")
 	}
-	label := fmt.Sprintf("OpenAI · API key · %s · %s\n%s", p.ID, p.Model, purpose)
+	label := apiIdentity(p) + "\n" + purpose
 	key, err := d.readSecret(cmd.Context(), label, input, output)
 	if err != nil {
 		return "", err
 	}
 	return auth.ValidateAPIKey(key)
+}
+
+func (d dependencies) apiSource(p auth.Profile, key string) openAISession {
+	if p.Provider == auth.AnthropicProvider {
+		return provider.NewAnthropic(key, p.Model)
+	}
+	return d.openai(key, p.Model)
 }

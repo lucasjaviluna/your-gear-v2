@@ -27,22 +27,39 @@ func (d dependencies) homeActions() tui.HomeActions {
 			if mode == auth.ChatGPTMode {
 				return profiles.AddChatGPT(ctx, id, model)
 			}
-			return profiles.AddOpenAI(ctx, id, model)
+			switch mode {
+			case auth.AnthropicProvider:
+				return profiles.AddAnthropic(ctx, id, model)
+			case auth.OllamaProvider:
+				return profiles.AddOllama(ctx, id, model)
+			default:
+				return profiles.AddOpenAI(ctx, id, model)
+			}
 		},
 		Connect: d.homeConnect,
 		Open: func(ctx context.Context, p auth.Profile) (provider.Streamer, string, error) {
 			if p.Mode == auth.ChatGPTMode {
 				return d.openChatGPT(ctx, p)
 			}
+			if p.Mode == auth.LocalMode {
+				source := provider.NewOllama(p.Model)
+				if err := source.Validate(ctx); err != nil {
+					return nil, "", err
+				}
+				return source, apiIdentity(p), nil
+			}
 			key, err := d.keys.Get(p.CredentialRef)
 			if err != nil {
 				return nil, "", err
 			}
-			return d.openai(key, p.Model), apiIdentity(p), nil
+			return d.apiSource(p, key), apiIdentity(p), nil
 		},
 		Models: d.homeModels,
 		Doctor: d.homeDoctor,
 		Logout: func(ctx context.Context, p auth.Profile) (string, error) {
+			if p.Mode == auth.LocalMode {
+				return "Ollama local no requiere logout.", nil
+			}
 			if p.Mode == auth.APIKeyMode {
 				return "API key eliminada del almacén local.", d.keys.Delete(p.CredentialRef)
 			}
@@ -60,7 +77,14 @@ func (d dependencies) homeActions() tui.HomeActions {
 }
 
 func apiIdentity(p auth.Profile) string {
-	return fmt.Sprintf("OpenAI · API key · %s · %s", p.ID, p.Model)
+	switch p.Provider {
+	case auth.AnthropicProvider:
+		return fmt.Sprintf("Anthropic · API key · %s · %s", p.ID, p.Model)
+	case auth.OllamaProvider:
+		return fmt.Sprintf("Ollama · Local · %s · %s", p.ID, p.Model)
+	default:
+		return fmt.Sprintf("OpenAI · API key · %s · %s", p.ID, p.Model)
+	}
 }
 
 func (d dependencies) homeConnect(ctx context.Context, p auth.Profile, key string, ephemeral, consent bool, launch func(string) error) (provider.Streamer, string, error) {
@@ -79,11 +103,14 @@ func (d dependencies) homeConnect(ctx context.Context, p auth.Profile, key strin
 		})
 		return nil, status.State, err
 	}
+	if p.Mode == auth.LocalMode {
+		return nil, "", errors.New("Ollama local no requiere credenciales")
+	}
 	key, err := auth.ValidateAPIKey(key)
 	if err != nil {
 		return nil, "", err
 	}
-	source := d.openai(key, p.Model)
+	source := d.apiSource(p, key)
 	if err := source.Validate(ctx); err != nil {
 		return nil, "", err
 	}
@@ -97,6 +124,9 @@ func (d dependencies) homeConnect(ctx context.Context, p auth.Profile, key strin
 }
 
 func (d dependencies) homeModels(ctx context.Context, p auth.Profile) ([]string, error) {
+	if p.Provider == auth.OllamaProvider || p.Provider == auth.AnthropicProvider {
+		return d.nativeModels(ctx, p)
+	}
 	session, err := d.chatgpt()
 	if err != nil {
 		return nil, err
@@ -122,13 +152,19 @@ func (d dependencies) homeModels(ctx context.Context, p auth.Profile) ([]string,
 }
 
 func (d dependencies) homeDoctor(ctx context.Context, p auth.Profile, online bool) (string, error) {
+	if p.Mode == auth.LocalMode {
+		if online {
+			return "Ollama confirmó el modelo local.", provider.NewOllama(p.Model).Validate(ctx)
+		}
+		return "Ollama local · 127.0.0.1:11434 · sin credenciales.", nil
+	}
 	if p.Mode == auth.APIKeyMode {
 		key, err := d.keys.Get(p.CredentialRef)
 		if err != nil {
 			return "", err
 		}
 		if online {
-			return "OpenAI confirmó el acceso al modelo.", d.openai(key, p.Model).Validate(ctx)
+			return "El proveedor confirmó el acceso al modelo.", d.apiSource(p, key).Validate(ctx)
 		}
 		return "API key disponible en el almacén del sistema.", nil
 	}
@@ -142,4 +178,31 @@ func (d dependencies) homeDoctor(ctx context.Context, p auth.Profile, online boo
 	}
 	status, err := session.Status(ctx, p)
 	return status.State, err
+}
+
+func (d dependencies) nativeModels(ctx context.Context, p auth.Profile) ([]string, error) {
+	var source *provider.MessagesAPI
+	if p.Provider == auth.OllamaProvider {
+		source = provider.NewOllama(p.Model)
+	} else {
+		key, err := d.keys.Get(p.CredentialRef)
+		if err != nil {
+			return nil, err
+		}
+		source = provider.NewAnthropic(key, p.Model)
+	}
+	items, err := source.Models(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var models []string
+	for _, item := range items {
+		if (p.Provider == auth.OllamaProvider && auth.IsOllamaModelID(item)) || (p.Provider == auth.AnthropicProvider && auth.IsModelID(item)) {
+			models = append(models, item)
+		}
+	}
+	if len(models) == 0 {
+		return nil, errors.New("no hay modelos disponibles; instalá o habilitá un modelo")
+	}
+	return models, nil
 }

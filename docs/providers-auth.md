@@ -8,10 +8,10 @@ Requisito: soportar API key y acceso por suscripción autorizado desde el Hito 0
 |---|---|---|
 | OpenAI | Responses API oficial implementada en H0.B, aceptación manual OK (2026-12-13) | Sign in with ChatGPT para OSS/local implementado en H0.C, aceptación manual OK (2026-12-13) |
 | GitHub Copilot | BYOK según SDK | SDK oficial, motor externo opcional H5 |
-| Anthropic | API oficial | No ofrecer login Claude.ai de terceros; restricciones explícitas |
+| Anthropic | API oficial Messages, H5.A | No ofrecer login Claude.ai de terceros; restricciones explícitas |
 | Gemini | API oficial, evaluar H5 | No comprometida; verificar autorización específica |
 | OpenRouter | API key, evaluar H5 | No comprometida |
-| Ollama | Local, credenciales según instalación | No requiere suscripción al ejecutar localmente |
+| Ollama | HTTP local en loopback, sin credenciales, H5.A | No requiere suscripción al ejecutar localmente |
 
 Fuentes oficiales (consultadas 2026-12-12):
 - [OpenAI: ChatGPT plan usage para OSS/local](https://developers.openai.com/siwc/token-sharing-open-source)
@@ -76,3 +76,15 @@ Validar con cuentas reales autorizadas, sin publicar credenciales:
 7. Registrar versiones, resultados y restricciones; comprobar términos vigentes.
 
 Si la ruta directa no supera el gate, marcar H0 bloqueado o ajustar explícitamente el alcance con decisión documentada. Un adaptador oficial externo puede evaluarse como alternativa, pero no se presentará como equivalente a inferencia directa ni se dará por validada la suscripción.
+
+## H5.A: Anthropic y Ollama
+
+- Anthropic: `POST /v1/messages` con SSE, `GET /v1/models` para catálogo y acceso al modelo; API key explícita en keyring o efímera. Tool use correlacionado por ID y resultados en bloques de usuario. Entrada total incluye tokens no cacheados, lectura y creación de caché cuando se reportan; caché leída separada. No se habilita extended thinking ni caché explícita. 
+- Ollama: `POST /api/chat` con NDJSON, `GET /api/tags` y `POST /api/show`. Endpoint fijo en 127.0.0.1:11434, sin proxies, redirects, credenciales ni fallback de YG2. El servicio Ollama debe estar instalado y el modelo disponible. El usuario debe seleccionar un modelo local, no uno cloud; loopback no garantiza que el daemon no use red. IDs sintéticos locales correlacionan los resultados mediante el nombre de la herramienta. La API no fuerza la elección de herramienta; si el diagnóstico requiere una llamada y no llega, falla explícitamente. Uso de prompt y generación reportado; caché desconocida.
+- Ambos: límites, aprobaciones, SQLite y cancelación del runtime sin cambios; timeout por solicitud de tres minutos, máximo de salida 4096, errores sin cuerpos remotos ni secretos. Catálogo no garantiza capacidades; no se exponen bloques de razonamiento no representables por el contrato actual. No hay reintentos ni fallback automáticos.
+
+Referencias: [Anthropic streaming](https://platform.claude.com/docs/en/build-with-claude/streaming), [Ollama tool calling](https://docs.ollama.com/capabilities/tool-calling), [Ollama API](https://docs.ollama.com/api).
+
+### Aceptación H5.A
+
+Con un perfil de cada proveedor, confirmar creación y diagnóstico desde TUI, catálogo, streaming de una conversación, cancelación, turno posterior, `/test-tool` y tarea de workspace con aprobación/rechazo, reinicio y recuperación de sesión. Probar Anthropic con credencial rechazada y efímera; Ollama detenido y modelo ausente; confirmar que no hay fallback ni acceso al keyring para Ollama. Registrar versión de Gear/Ollama, modelo, sistema y uso reportado sin secretos. Repetir con modelos compatibles y registrar incompatibilidades. Los fixtures no sustituyen el smoke real. Validaciones de este incremento pendientes.

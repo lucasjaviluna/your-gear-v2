@@ -40,7 +40,7 @@ func (d dependencies) toolSpikeCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				fmt.Fprintf(cmd.ErrOrStderr(), "OpenAI · API key · %s · %s\n", p.ID, p.Model)
+				fmt.Fprintln(cmd.ErrOrStderr(), apiIdentity(p))
 			}
 			spike, ok := source.(interface {
 				ToolSpike(context.Context, func(string)) error

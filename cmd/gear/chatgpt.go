@@ -112,14 +112,24 @@ func (d dependencies) openChatGPT(ctx context.Context, p auth.Profile) (provider
 func (d dependencies) modelsCommand() *cobra.Command {
 	var profileID string
 	cmd := &cobra.Command{
-		Use: "models", Short: "Listá los modelos disponibles para la cuenta de ChatGPT", Args: cobra.NoArgs,
+		Use: "models", Short: "Listá los modelos disponibles del proveedor", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			p, err := d.getProfile(profileID)
 			if err != nil {
 				return err
 			}
+			if p.Provider == auth.AnthropicProvider || p.Provider == auth.OllamaProvider {
+				models, err := d.nativeModels(cmd.Context(), p)
+				if err != nil {
+					return err
+				}
+				for _, model := range models {
+					fmt.Fprintln(cmd.OutOrStdout(), model)
+				}
+				return nil
+			}
 			if p.Mode != auth.ChatGPTMode {
-				return errors.New("gear models requiere un perfil de ChatGPT")
+				return errors.New("gear models no está disponible para este perfil OpenAI API key")
 			}
 			session, err := d.chatgpt()
 			if err != nil {
@@ -166,6 +176,13 @@ func (d dependencies) doctorCommand() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "%s · %s · %s\n", p.ID, p.Provider, p.Mode)
+			if p.Mode == auth.LocalMode {
+				status, err := d.homeDoctor(cmd.Context(), p, online)
+				if err == nil {
+					fmt.Fprintln(out, status)
+				}
+				return err
+			}
 			if p.Mode == auth.APIKeyMode {
 				key, err := d.keys.Get(p.CredentialRef)
 				if err != nil {
@@ -173,7 +190,7 @@ func (d dependencies) doctorCommand() *cobra.Command {
 				}
 				fmt.Fprintf(out, "API key disponible en el keyring · Modelo: %s\n", p.Model)
 				if online {
-					return d.openai(key, p.Model).Validate(cmd.Context())
+					return d.apiSource(p, key).Validate(cmd.Context())
 				}
 				return nil
 			}
