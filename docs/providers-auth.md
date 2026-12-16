@@ -88,3 +88,17 @@ Referencias: [Anthropic streaming](https://platform.claude.com/docs/en/build-wit
 ### Aceptación H5.A
 
 Con un perfil de cada proveedor, confirmar creación y diagnóstico desde TUI, catálogo, streaming de una conversación, cancelación, turno posterior, `/test-tool` y tarea de workspace con aprobación/rechazo, reinicio y recuperación de sesión. Probar Anthropic con credencial rechazada y efímera; Ollama detenido y modelo ausente; confirmar que no hay fallback ni acceso al keyring para Ollama. Registrar versión de Gear/Ollama, modelo, sistema y uso reportado sin secretos. Repetir con modelos compatibles y registrar incompatibilidades. Los fixtures no sustituyen el smoke real. Validaciones de este incremento pendientes.
+
+## H5.B: Gemini y OpenRouter
+
+Gemini Developer API (no Vertex ni suscripción): endpoint OpenAI-compatible en generativelanguage.googleapis.com/v1beta/openai. OpenRouter: api/v1/chat/completions y catálogo models. Ambos usan Bearer con la API key del perfil; validación de OpenRouter consulta /key antes de verificar el catálogo público. La presencia en catálogo no prueba cuota ni capacidades de inferencia. Endpoints fijos, sin redirects ni proxy de entorno; sin lectura de claves por defecto. OpenRouter puede elegir infraestructura para el modelo seleccionado; Gear no configura modelos alternativos, deshabilita allow_fallbacks y solicita require_parameters. Revisar políticas de privacidad y facturación antes de enviar datos de empresa.
+
+SSE requiere finish_reason compatible y [DONE]; no emite llamadas hasta validar cierre, identificadores y argumentos. Reporta tokens/caché solo cuando disponibles. No reintenta automáticamente. No conserva firmas de pensamiento ni reasoning_details: si aparecen campos opacos reconocidos, falla antes de entregar llamadas. Elegir modelos que no requieran ese estado; no se garantiza paridad Gemini 3 o modelos de razonamiento. Catálogo no certifica compatibilidad.
+
+Referencias: [Gemini OpenAI compatibility](https://ai.google.dev/gemini-api/docs/openai), [OpenRouter Chat Completions](https://openrouter.ai/docs/api/api-reference/chat/send-chat-completion-request), [OpenRouter streaming](https://openrouter.ai/docs/api/reference/streaming).
+
+Aceptación: crear y conectar perfiles, verificar credencial incorrecta, catálogo, modo efímero, cancelación, /test-tool, tarea de workspace con aprobación y rechazo, recuperación SQLite y consumo; registrar modelo exacto, OS y errores sin secretos. Pendiente de ejecución real.
+
+## H5.C: Copilot SDK opcional
+
+El SDK oficial delega el ciclo agéntico al runtime de Copilot, a diferencia de un transporte de inferencia. Se incorpora un módulo de diagnóstico independiente que exige autorización explícita y token compatible con el SDK, muestra catálogo y permite un smoke fijo. Usa ModeEmpty, directorio temporal y rechazo de permisos. No usa la suscripción de ChatGPT ni credenciales de otros perfiles; no hay BYOK en este spike. No se exponen workspace, MCP, tools ni conversaciones Gear. No equivale a sandbox de SO. Integración de ejecución y TUI, persistencia, tokens y presupuesto compartido bloqueados hasta evidencia real y diseño de runtime externo. Ver [experimento](../experiments/copilot-sdk/README.md) y [agent loop oficial](https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/agent-loop).
