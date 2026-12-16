@@ -40,3 +40,18 @@ jobs:
         run: |
           go build -o gear.exe ./cmd/gear
           ./gear.exe --help
+
+  copilot-sdk-probe:
+    name: Optional Copilot SDK / compile only
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: experiments/copilot-sdk
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - run: go build -mod=mod ./...
+      - run: go vet -mod=mod ./...
