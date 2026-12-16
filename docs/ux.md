@@ -68,3 +68,7 @@ Recovery Center: aviso global al iniciar, apertura automática tras seleccionar 
 ## H5.A: perfiles adicionales
 
 El menú incluye creación de perfiles Anthropic y Ollama. Anthropic reutiliza el ingreso oculto, almacenamiento o modo efímero, diagnóstico y catálogo. Ollama tiene menú local sin ingreso de secretos, selección de modelos instalados y diagnóstico de servicio/modelo. La selección de catálogo cambia el modelo de la conversación, no el perfil guardado. El error de conexión permite volver o reintentar sin cambiar de proveedor.
+
+## H5.B–C
+
+Gemini y OpenRouter reutilizan los flujos de perfiles API key, catálogo, diagnóstico, sesión efímera y conversación. La identidad visible distingue proveedor, modalidad, perfil y modelo. Copilot SDK se prueba desde un ejecutable opcional separado, sin entrada en TUI ni acceso a workspace hasta validar sus gates.
