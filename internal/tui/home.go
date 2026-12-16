@@ -54,6 +54,8 @@ const (
 	newPlan
 	newAnthropic
 	newOllama
+	newGemini
+	newOpenRouter
 	apiSecret
 	temporarySecret
 )
@@ -170,7 +172,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.page, m.selected = modelList, 0
 		case m.page == profileList:
 			m.items = msg.profiles
-			m.selected = min(m.selected, len(m.items)+4)
+			m.selected = min(m.selected, len(m.items)+6)
 		}
 	case tea.KeyPressMsg:
 		switch msg.String() {
@@ -190,7 +192,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.field.Reset()
 			switch m.page {
-			case profileMenu, newAPI, newPlan, newAnthropic, newOllama:
+			case profileMenu, newAPI, newPlan, newAnthropic, newOllama, newGemini, newOpenRouter:
 				m.page, m.selected = profileList, 0
 				return m, m.refresh()
 			case modelList, apiSecret, temporarySecret:
@@ -251,7 +253,7 @@ func (m *home) options() []string {
 		for _, p := range m.items {
 			items = append(items, p.ID+" · "+p.Provider+" · "+p.Mode+" "+p.Model)
 		}
-		return append(items, "Crear perfil Anthropic", "Crear perfil Ollama local")
+		return append(items, "Crear perfil Anthropic", "Crear perfil Ollama local", "Crear perfil Gemini", "Crear perfil OpenRouter")
 	case profileMenu:
 		if m.profile.Mode == auth.LocalMode {
 			return []string{"Conversar con modelo configurado", "Elegir modelo local", "Diagnóstico local", "Verificar servicio y modelo"}
@@ -260,7 +262,7 @@ func (m *home) options() []string {
 			return []string{"Elegir modelo y conversar", "Conectar en el navegador", "Solicitar permiso del plan", "Diagnóstico local", "Diagnóstico en línea", "Cerrar sesión"}
 		}
 		items := []string{"Conversar con la API key guardada", "Guardar o cambiar API key", "Conversar con API key efímera", "Diagnóstico local", "Diagnóstico en línea", "Cerrar sesión"}
-		if m.profile.Provider == auth.AnthropicProvider {
+		if m.profile.Provider == auth.AnthropicProvider || m.profile.Provider == auth.GeminiProvider || m.profile.Provider == auth.OpenRouterProvider {
 			items = append(items, "Elegir modelo del catálogo")
 		}
 		return items
@@ -288,6 +290,12 @@ func (m *home) choose() tea.Cmd {
 			}
 			if index == len(m.items)+1 {
 				return m.edit(newOllama, false)
+			}
+			if index == len(m.items)+2 {
+				return m.edit(newGemini, false)
+			}
+			if index == len(m.items)+3 {
+				return m.edit(newOpenRouter, false)
 			}
 			m.profile = m.items[index]
 			m.page, m.selected = profileMenu, 0
@@ -341,7 +349,7 @@ func (m *home) choose() tea.Cmd {
 				return homeResult{status: status, err: err}
 			})
 		case 6:
-			if p.Provider == auth.AnthropicProvider {
+			if p.Provider == auth.AnthropicProvider || p.Provider == auth.GeminiProvider || p.Provider == auth.OpenRouterProvider {
 				return m.work("Consultando modelos…", func(ctx context.Context, _ uint64) homeResult {
 					models, err := m.actions.Models(ctx, p)
 					return homeResult{models: models, err: err}
@@ -381,7 +389,7 @@ func (m *home) submit() tea.Cmd {
 		m.page = profileMenu
 		return m.connect(m.profile, value, ephemeral, false)
 	}
-	if (m.page == newAPI || m.page == newAnthropic || m.page == newOllama) && !m.modelField {
+	if (m.page == newAPI || m.page == newAnthropic || m.page == newOllama || m.page == newGemini || m.page == newOpenRouter) && !m.modelField {
 		m.id, m.modelField = value, true
 		m.field.Reset()
 		return nil
@@ -394,6 +402,10 @@ func (m *home) submit() tea.Cmd {
 		id, model, mode = m.id, value, auth.AnthropicProvider
 	case newOllama:
 		id, model, mode = m.id, value, auth.OllamaProvider
+	case newGemini:
+		id, model, mode = m.id, value, auth.GeminiProvider
+	case newOpenRouter:
+		id, model, mode = m.id, value, auth.OpenRouterProvider
 	}
 	return m.work("Creando perfil…", func(ctx context.Context, _ uint64) homeResult {
 		p, err := m.actions.Create(ctx, id, model, mode)
