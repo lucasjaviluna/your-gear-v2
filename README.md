@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0, H0.5 y H1–H4 implementados y mergeados, con aceptación manual OK confirmada por el responsable el 2026-12-13. CI de main #35 verde en Linux, Windows y macOS. Próximo hito: H5 (proveedores). [Registro de aceptación](docs/quality.md#registro-de-aceptación-h0h4).
+**Estado:** H0, H0.5 y H1–H4 implementados y mergeados, con aceptación manual OK confirmada por el responsable el 2026-12-13. CI de main #35 verde en Linux, Windows y macOS. H5.A mergeado (PR #14, CI del PR verde); H5.B y spike H5.C en revisión. [Registro de aceptación](docs/quality.md#registro-de-aceptación-h0h4).
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
@@ -103,6 +103,27 @@ gear --profile local
 ```
 
 En ambos casos probá `/test-tool` y luego habilitá un workspace de prueba. La compatibilidad de herramientas depende del modelo. Ollama se limita a `http://127.0.0.1:11434`; no se instala ni descarga modelos automáticamente. Elegí un modelo de inferencia local (no un modelo cloud). No hay login de Claude por suscripción. Modelos que requieren conservar bloques opacos de razonamiento quedan fuera del alcance inicial. Ver [proveedores y aceptación H5.A](docs/providers-auth.md#h5a-anthropic-y-ollama).
+
+## Gemini y OpenRouter (H5.B)
+
+Desde el menú inicial elegí **Crear perfil Gemini** o **Crear perfil OpenRouter**. Ambos usan API key propia (keyring o efímera), no una suscripción de Gemini. OpenRouter recibe un identificador concreto del tipo namespace/model; no se admite el router automático.
+
+```bash
+gear profiles add google --provider gemini --model MODELO
+gear login --profile google
+gear models --profile google
+gear --profile google
+gear profiles add router --provider openrouter --model NAMESPACE/MODELO
+gear login --profile router
+gear models --profile router
+gear --profile router
+```
+
+Probá `/test-tool` y el flujo de workspace únicamente con modelos compatibles. Los modelos que requieren firmas o bloques de razonamiento opaco no están soportados en esta versión.
+
+## Copilot SDK (H5.C, experimental)
+
+El [diagnóstico opcional](experiments/copilot-sdk/README.md) usa el SDK oficial en un módulo Go separado. No está habilitado como proveedor del chat principal ni como motor de ejecución de workspace. Su activación requiere superar los gates de seguridad, sesiones y presupuesto del roadmap.
 
 ## Dirección
 
