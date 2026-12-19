@@ -30,6 +30,10 @@ func (d dependencies) homeActions() tui.HomeActions {
 			switch mode {
 			case auth.AnthropicProvider:
 				return profiles.AddAnthropic(ctx, id, model)
+			case auth.GeminiProvider:
+				return profiles.AddGemini(ctx, id, model)
+			case auth.OpenRouterProvider:
+				return profiles.AddOpenRouter(ctx, id, model)
 			case auth.OllamaProvider:
 				return profiles.AddOllama(ctx, id, model)
 			default:
@@ -80,6 +84,10 @@ func apiIdentity(p auth.Profile) string {
 	switch p.Provider {
 	case auth.AnthropicProvider:
 		return fmt.Sprintf("Anthropic · API key · %s · %s", p.ID, p.Model)
+	case auth.GeminiProvider:
+		return fmt.Sprintf("Gemini · API key · %s · %s", p.ID, p.Model)
+	case auth.OpenRouterProvider:
+		return fmt.Sprintf("OpenRouter · API key · %s · %s", p.ID, p.Model)
 	case auth.OllamaProvider:
 		return fmt.Sprintf("Ollama · Local · %s · %s", p.ID, p.Model)
 	default:
@@ -124,7 +132,7 @@ func (d dependencies) homeConnect(ctx context.Context, p auth.Profile, key strin
 }
 
 func (d dependencies) homeModels(ctx context.Context, p auth.Profile) ([]string, error) {
-	if p.Provider == auth.OllamaProvider || p.Provider == auth.AnthropicProvider {
+	if p.Provider == auth.OllamaProvider || p.Provider == auth.AnthropicProvider || p.Provider == auth.GeminiProvider || p.Provider == auth.OpenRouterProvider {
 		return d.nativeModels(ctx, p)
 	}
 	session, err := d.chatgpt()
@@ -181,7 +189,9 @@ func (d dependencies) homeDoctor(ctx context.Context, p auth.Profile, online boo
 }
 
 func (d dependencies) nativeModels(ctx context.Context, p auth.Profile) ([]string, error) {
-	var source *provider.MessagesAPI
+	var source interface {
+		Models(context.Context) ([]string, error)
+	}
 	if p.Provider == auth.OllamaProvider {
 		source = provider.NewOllama(p.Model)
 	} else {
@@ -189,7 +199,14 @@ func (d dependencies) nativeModels(ctx context.Context, p auth.Profile) ([]strin
 		if err != nil {
 			return nil, err
 		}
-		source = provider.NewAnthropic(key, p.Model)
+		switch p.Provider {
+		case auth.GeminiProvider:
+			source = provider.NewGemini(key, p.Model)
+		case auth.OpenRouterProvider:
+			source = provider.NewOpenRouter(key, p.Model)
+		default:
+			source = provider.NewAnthropic(key, p.Model)
+		}
 	}
 	items, err := source.Models(ctx)
 	if err != nil {
@@ -197,7 +214,7 @@ func (d dependencies) nativeModels(ctx context.Context, p auth.Profile) ([]strin
 	}
 	var models []string
 	for _, item := range items {
-		if (p.Provider == auth.OllamaProvider && auth.IsOllamaModelID(item)) || (p.Provider == auth.AnthropicProvider && auth.IsModelID(item)) {
+		if (p.Provider == auth.OllamaProvider && auth.IsOllamaModelID(item)) || ((p.Provider == auth.AnthropicProvider || p.Provider == auth.GeminiProvider) && auth.IsModelID(item)) || (p.Provider == auth.OpenRouterProvider && auth.IsOpenRouterModelID(item)) {
 			models = append(models, item)
 		}
 	}

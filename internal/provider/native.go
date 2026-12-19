@@ -511,6 +511,12 @@ func readOllama(reader io.Reader, allowed, required bool, emit func(Event) bool)
 }
 
 func (p *MessagesAPI) ToolSpike(ctx context.Context, emit func(string)) error {
+	return nativeToolSpike(ctx, p, emit)
+}
+
+func nativeToolSpike(ctx context.Context, p interface {
+	StreamTools(context.Context, []Message, []agent.ToolSpec, bool) <-chan Event
+}, emit func(string)) error {
 	spec := agent.ToolSpec{Name: "gear_test", Description: "Devuelve un resultado fijo de prueba.", Parameters: map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}}
 	history := []Message{{Role: agent.User, Text: "Llamá a gear_test sin argumentos y comunicá su resultado."}}
 	var calls []agent.ToolCall

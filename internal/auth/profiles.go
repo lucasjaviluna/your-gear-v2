@@ -18,12 +18,14 @@ import (
 )
 
 const (
-	OpenAIProvider    = "openai"
-	AnthropicProvider = "anthropic"
-	OllamaProvider    = "ollama"
-	APIKeyMode        = "api-key"
-	ChatGPTMode       = "chatgpt"
-	LocalMode         = "local"
+	OpenAIProvider     = "openai"
+	AnthropicProvider  = "anthropic"
+	OllamaProvider     = "ollama"
+	GeminiProvider     = "gemini"
+	OpenRouterProvider = "openrouter"
+	APIKeyMode         = "api-key"
+	ChatGPTMode        = "chatgpt"
+	LocalMode          = "local"
 )
 
 var (
@@ -45,13 +47,19 @@ func (p Profile) validate() error {
 		return errors.New("el perfil debe empezar con una letra minúscula y usar hasta 32 letras minúsculas, dígitos o guiones")
 	}
 	if !((p.Provider == OpenAIProvider && (p.Mode == APIKeyMode || p.Mode == ChatGPTMode)) ||
-		(p.Provider == AnthropicProvider && p.Mode == APIKeyMode) ||
+		((p.Provider == AnthropicProvider || p.Provider == GeminiProvider || p.Provider == OpenRouterProvider) && p.Mode == APIKeyMode) ||
 		(p.Provider == OllamaProvider && p.Mode == LocalMode)) {
 		return errors.New("el proveedor o la modalidad del perfil no están disponibles")
 	}
 	if p.Mode == LocalMode {
 		if !IsOllamaModelID(p.Model) {
 			return errors.New("indicá un modelo local válido con --model")
+		}
+		return nil
+	}
+	if p.Provider == OpenRouterProvider {
+		if !IsOpenRouterModelID(p.Model) {
+			return errors.New("indicá un modelo OpenRouter explícito con namespace/model")
 		}
 		return nil
 	}
@@ -71,6 +79,10 @@ func IsOllamaModelID(model string) bool {
 		}
 	}
 	return true
+}
+
+func IsOpenRouterModelID(model string) bool {
+	return IsOllamaModelID(model) && strings.Count(model, "/") == 1 && !strings.HasPrefix(model, "openrouter/")
 }
 
 func IsModelID(model string) bool {
@@ -99,6 +111,14 @@ func (s Profiles) AddChatGPT(ctx context.Context, id, model string) (Profile, er
 
 func (s Profiles) AddAnthropic(ctx context.Context, id, model string) (Profile, error) {
 	return s.add(ctx, id, model, AnthropicProvider, APIKeyMode)
+}
+
+func (s Profiles) AddGemini(ctx context.Context, id, model string) (Profile, error) {
+	return s.add(ctx, id, model, GeminiProvider, APIKeyMode)
+}
+
+func (s Profiles) AddOpenRouter(ctx context.Context, id, model string) (Profile, error) {
+	return s.add(ctx, id, model, OpenRouterProvider, APIKeyMode)
 }
 
 func (s Profiles) AddOllama(ctx context.Context, id, model string) (Profile, error) {

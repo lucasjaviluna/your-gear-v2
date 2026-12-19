@@ -118,7 +118,7 @@ func (d dependencies) modelsCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if p.Provider == auth.AnthropicProvider || p.Provider == auth.OllamaProvider {
+			if p.Provider == auth.AnthropicProvider || p.Provider == auth.OllamaProvider || p.Provider == auth.GeminiProvider || p.Provider == auth.OpenRouterProvider {
 				models, err := d.nativeModels(cmd.Context(), p)
 				if err != nil {
 					return err
