@@ -130,6 +130,7 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if m.chat != nil {
 		if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == "ctrl+b" {
+			m.chat.dismissReview()
 			if (m.chat.workspaceTurn || m.chat.store != nil) && m.chat.cancel != nil {
 				m.chat.requestCancel()
 				return m, nil

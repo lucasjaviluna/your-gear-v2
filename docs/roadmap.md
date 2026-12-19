@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-18. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. H6–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
+Actualizado: 2026-12-18. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) implementado localmente, pendiente de CI y aceptación interactiva. H7–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -51,11 +51,11 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-H5.A integrado por PR #14; H5.B y spike H5.C integrados por PR #15. CI del PR #15 y CI de `main` #45 pasaron. Smoke tests autorizados H5.A–C pendientes. H5.C permanece como diagnóstico opcional y no se habilita como motor general hasta resolver los gates descritos abajo. H0–H4 tienen aceptación manual OK reportada por el responsable del proyecto y CI verde de main. Mantener los procedimientos como pruebas de regresión; no inferir métricas no suministradas.
+Validar [H6.A–C](classification.md) en la TUI y con perfiles autorizados. Mantener pendientes las pruebas reales de H5.A–C y la integración de Copilot como motor general. El próximo incremento es H7.A, con edición y aprobación de planes.
 
-## Evidencia H4
+## Evidencia H6
 
-H4.A–C integrados mediante el PR #12. Incluye carga acotada de `AGENTS.md` raíz y de ancestros de un directorio seleccionado explícitamente para un turno; presupuesto local aproximado por bytes con límites por modelo donde se conocen; extractos de turnos completos, compactación automática configurable y manual, persistencia SQLite y restauración tras reabrir; y exposición de tokens de caché cuando el proveedor los informa, diferenciando cero de dato ausente. YTK queda reservado para aprendizajes reutilizables, no para resúmenes de compactación. La suite completa `go test -count=1 ./...` pasó en Windows. El usuario reportó que PR #12 fue mergeado. Pendiente: evaluación real de caché con cuenta autorizada comparando prefijo estable y modificado; registrar modelo, modalidad, tokens de entrada/caché y latencia sin secretos.
+Clasificación LLM opcional, rutas con límites de herramientas y revisión manual. Compilación local en Windows correcta. En el dataset v1, el simulador acertó 15 de 16 casos en cada métrica global de clase, complejidad y ruta. Ver [resultados por clase y alcance](classification.md#evaluación-v1). Pendientes la suite automatizada de H6, CI y la medición con modelos reales.
 
 ## Evidencia H0.A
 
@@ -99,7 +99,7 @@ H3.C ampliado con Recovery Center visible al iniciar, selector diferenciado por 
 
 ## Evidencia H4
 
-H4.A–C integrados mediante PR #12: instrucciones de proyecto, presupuesto aproximado de contexto, compactación durable y métricas de caché cuando se informan. Aceptación manual OK confirmada por el responsable el 2026-12-13; CI de main #35 verde. No se suministraron valores numéricos de caché, tokens ni latencia. H5.A es el siguiente incremento de desarrollo.
+H4.A–C integrados mediante PR #12: instrucciones de proyecto, presupuesto aproximado de contexto, compactación durable y métricas de caché cuando se informan. Aceptación manual OK confirmada por el responsable el 2026-12-13; CI de main #35 verde. No se suministraron valores numéricos de caché, tokens ni latencia.
 
 ## Evidencia H5.A
 
