@@ -6,6 +6,10 @@
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
+## Clasificar una tarea antes de enviarla
+
+Usá `/classify TAREA` para ver la clase, la complejidad y la ruta sugerida. Podés corregir la propuesta y confirmar con Ctrl+Y o volver a editar con Esc. `/classify on` activa una consulta adicional por tarea en este chat y `/classify off` la desactiva. Con un modelo real puede consumir cuota. Ver [rutas, permisos y evaluación de H6](docs/classification.md).
+
 ## Probar con el proveedor simulado
 
 Con Go 1.26.4 o superior, ejecutá `go run ./cmd/gear` desde una terminal interactiva. Para usar el comando `gear` de los ejemplos siguientes, instalalo con `go install ./cmd/gear` y agregá el directorio de binarios de Go al PATH.
