@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
+	"github.com/lucasjaviluna/your-gear-v2/internal/workflow"
 )
 
 // Fake streams a deterministic response locally.
@@ -23,6 +24,13 @@ func (f Fake) Stream(ctx context.Context, messages []Message) <-chan Event {
 			return
 		}
 		prompt := messages[len(messages)-1].Text
+		if messages[0].Role == agent.Developer && strings.HasSuffix(messages[0].Text, workflow.Instructions(workflow.Spec)) {
+			select {
+			case events <- Event{Text: "Objetivo: " + prompt + "\nPasos:\n1. Revisar el alcance y los riesgos.\n2. Aplicar el cambio mínimo con aprobación.\nCriterios: comprobar la solicitud y revisar el diff. Simulación local sin implementación real."}:
+			case <-ctx.Done():
+			}
+			return
+		}
 		for _, text := range []string{
 			"Recibí tu mensaje: ",
 			prompt,

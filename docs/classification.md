@@ -13,10 +13,10 @@ La TUI muestra la propuesta y, cuando están disponibles, los tokens de clasific
 | consulta | ambas | Conversación sin herramientas |
 | analisis | ambas | Lectura, listado y búsqueda en el workspace habilitado |
 | cambio | simple | Workspace habilitado con sus permisos y aprobaciones habituales |
-| cambio | compleja | Propuesta de plan en texto, con acceso de lectura si hay workspace |
+| cambio | compleja | Especificación editable con acceso de lectura y aprobación antes de implementar |
 | incierta | ambas | Espera corrección o reformulación |
 
-El plan termina en texto. La edición y ejecución de planes corresponde a H7. Una ruta sin herramientas conserva el historial de la conversación durante el turno confirmado. Para iniciar sin historial usá `/new`. Durante la recuperación, completá la revisión y la reconexión al proyecto antes de clasificar. Para continuar con evidencia de recuperación usá el flujo normal con `/classify off`.
+La ruta compleja abre la [revisión de H7](planning.md). Una ruta sin herramientas conserva el historial de la conversación durante el turno confirmado. Para iniciar sin historial usá `/new`. Durante la recuperación, completá la revisión y la reconexión al proyecto antes de clasificar. Para continuar con evidencia de recuperación usá el flujo normal con `/classify off`.
 
 ## Contrato y límites
 

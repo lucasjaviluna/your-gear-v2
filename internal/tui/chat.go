@@ -20,6 +20,7 @@ import (
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
 	"github.com/lucasjaviluna/your-gear-v2/internal/session"
 	"github.com/lucasjaviluna/your-gear-v2/internal/tools"
+	"github.com/lucasjaviluna/your-gear-v2/internal/workflow"
 )
 
 func Run(ctx context.Context, source provider.Streamer, identity string, reportUsage bool, input io.Reader, output io.Writer) error {
@@ -38,6 +39,9 @@ func Run(ctx context.Context, source provider.Streamer, identity string, reportU
 }
 
 type chat struct {
+	flow           workflow.State
+	run            *workflow.Run
+	planScreen     *planScreen
 	autoClassify   bool
 	review         *reviewTask
 	ctx            context.Context
@@ -111,6 +115,11 @@ func (m *chat) Init() tea.Cmd {
 }
 
 func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.planScreen != nil {
+		if _, resize := msg.(tea.WindowSizeMsg); !resize {
+			return m, m.updatePlan(msg)
+		}
+	}
 	if result, ok := msg.(classified); ok {
 		m.receiveClassification(result)
 		return m, nil
@@ -134,6 +143,9 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.input.SetHeight(max(1, min(3, msg.Height-5)))
 		m.input.SetWidth(max(1, msg.Width-lipgloss.Width(m.input.Prompt)-1))
 		m.history.GotoBottom()
+		if m.planScreen != nil {
+			m.sizePlan()
+		}
 		return m, nil
 	case tea.KeyPressMsg:
 		if m.recoveryItem != nil {
@@ -252,7 +264,12 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 			m.messages = msg.History
+			m.flow = workflow.State{}
+			if m.run != nil {
+				m.flow = m.run.State
+			}
 			m.endTurn("Completado")
+			m.showProgress()
 			return m, nil
 		case agent.UsageUpdated:
 			m.usage = msg.Usage
@@ -339,6 +356,9 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 		}
 		return nil
 	}
+	if handled, cmd := m.workflowCommand(prompt); handled {
+		return cmd
+	}
 	if handled, cmd := m.classification(prompt); handled {
 		return cmd
 	}
@@ -346,19 +366,37 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 }
 
 func (m *chat) runPrompt(prompt, route, label, draft string) tea.Cmd {
+	if route == classify.Plan || route == classify.Work {
+		stage := workflow.Direct
+		if route == classify.Plan {
+			stage = workflow.Spec
+		}
+		return m.startStage(workflow.State{Task: prompt}, stage, label, draft)
+	}
+	return m.submitPrompt(prompt, route, label, draft, nil, "")
+}
+
+func (m *chat) submitPrompt(prompt, route, label, draft string, run *workflow.Run, stage string) tea.Cmd {
 	var projectInstructions string
 	required := route == "" && prompt == "/test-tool" && m.recoveryData == ""
 	useWorkspace := m.workspace != nil && !required && route != classify.Chat
 	if useWorkspace {
 		// An explicit directive scopes instructions to this turn.
 		var directory string
-		if directive, remaining, ok := strings.Cut(prompt, "\n"); ok && strings.HasPrefix(directive, "/context dir ") {
+		if run != nil {
+			directory = run.State.Directory
+		}
+		if directive, remaining, ok := strings.Cut(prompt, "\n"); ok && strings.HasPrefix(directive, "/context dir ") && stage != workflow.Implement && stage != workflow.Verify {
 			directory = strings.TrimSpace(strings.TrimPrefix(directive, "/context dir "))
 			if directory == "" || strings.TrimSpace(remaining) == "" {
 				m.status = "Indicá un directorio y la tarea en la línea siguiente"
 				return nil
 			}
 			prompt = remaining
+			if run != nil {
+				run.State.Directory = directory
+				run.State.Task = prompt
+			}
 		}
 		var err error
 		projectInstructions, err = m.workspace.ProjectInstructions(m.ctx, directory)
@@ -375,6 +413,20 @@ func (m *chat) runPrompt(prompt, route, label, draft string) tea.Cmd {
 			return nil
 		}
 		record = journal.Record
+		if tracked, ok := journal.(interface{ Track(*workflow.Run) }); ok {
+			tracked.Track(run)
+		}
+	}
+	m.run = run
+	if run != nil {
+		persist := record
+		record = func(e agent.Event) error {
+			run.Observe(e)
+			if persist != nil {
+				return persist(e)
+			}
+			return nil
+		}
 	}
 	if m.transcript.Len() > 0 {
 		m.transcript.WriteString("\n\n")
@@ -427,8 +479,8 @@ func (m *chat) runPrompt(prompt, route, label, draft string) tea.Cmd {
 		}
 		limits.Rounds, limits.Calls = 12, 10
 	}
-	if route == classify.Plan {
-		instructions += "\nProponé únicamente un plan con pasos, riesgos y verificación. No implementes cambios."
+	if policy := workflow.Instructions(stage); policy != "" {
+		instructions += "\n" + policy
 	} else if route == classify.Read {
 		instructions += "\nAnalizá en modo de solo lectura."
 	}
@@ -445,6 +497,11 @@ func (m *chat) endTurn(status string) {
 		return
 	}
 	m.cancel()
+	if m.run != nil && status != "Completado" {
+		m.flow = workflow.State{}
+		m.retryPrompt = ""
+	}
+	m.run = nil
 	m.cancel = nil
 	m.events = nil
 	m.approval = nil
@@ -499,6 +556,9 @@ func (m *chat) updateHistory() {
 }
 
 func (m *chat) View() tea.View {
+	if m.planScreen != nil {
+		return m.planView()
+	}
 	if m.review != nil {
 		return m.reviewView()
 	}
@@ -511,6 +571,7 @@ func (m *chat) View() tea.View {
 	if m.help {
 		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\n/test-tool: diagnóstico del ciclo agéntico\nF2 / /recovery: Recovery Center\n/sessions: seleccionar sesión guardada\n/new: nueva conversación\n/session: inspeccionar último turno\n/review: confirmar revisión de una interrupción\n/session doctor: verificar SQLite\n/delete ID confirm: eliminar sesión\n/workspace [ruta]: habilitar herramientas; /workspace off: desactivar\n/shell on|off: habilitar o deshabilitar comandos\nCtrl+Y/N: aprobar o rechazar operación pendiente\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
 		help += "\n/classify TAREA · revisar antes de enviar (consulta extra)\n/classify on|off · automático en este chat\n/classify eval · evaluar 16 casos"
+		help += "\n/plan TAREA · generar especificación\n/plan · revisar, editar y aprobar · /plan verify · verificar\n/direct TAREA · ejecución directa · /bench · comparar"
 		if m.backToHome {
 			help += "\nCtrl+B: volver a perfiles y cerrar esta conversación"
 		}

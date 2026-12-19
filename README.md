@@ -2,9 +2,13 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0, H0.5 y H1–H4 implementados y mergeados, con aceptación manual OK confirmada por el responsable el 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) están mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo opcional de Copilot. Smoke tests reales H5.A–C pendientes; H5.C no está habilitado como motor general. [Registro de aceptación](docs/quality.md#registro-de-aceptación-h0h4).
+**Estado actual** · H0–H4 cuentan con [aceptación manual](docs/quality.md#registro-de-aceptación-h0h4). H5.A–B y el diagnóstico experimental de Copilot están integrados, con pruebas reales pendientes. H6 se integró mediante el PR #16. H7 está implementado en rama y pendiente de validación.
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
+
+## Planificar un cambio
+
+Con el workspace activo, usá `/plan TAREA` para generar una especificación. Editá con **E**, guardá con **Ctrl+S** y aprobá con **Ctrl+Y**. Después de implementar, usá `/plan verify`. Para una tarea directa usá `/direct TAREA`. Ver [planes, permisos y comparación de modalidades](docs/planning.md).
 
 ## Clasificar una tarea antes de enviarla
 

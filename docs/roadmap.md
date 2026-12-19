@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-18. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) implementado localmente, pendiente de CI y aceptación interactiva. H7–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
+Actualizado: 2026-12-18. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) implementado en rama y pendiente de validación. H8–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -51,7 +51,11 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-Validar [H6.A–C](classification.md) en la TUI y con perfiles autorizados. Mantener pendientes las pruebas reales de H5.A–C y la integración de Copilot como motor general. El próximo incremento es H7.A, con edición y aprobación de planes.
+Validar la edición, aprobación, recuperación y verificación de H7. Comparar los dos modos con el mismo perfil y los casos versionados. Siguen pendientes las pruebas reales de H5.A–C y la medición del clasificador de H6 con modelos autorizados.
+
+## Evidencia H7
+
+La rama incorpora planes editables, etapas de implementación y verificación, enrutamiento desde H6, trazas por etapa y cinco tareas para comparar ejecución directa y SDD. Compilación local correcta en Windows. Pendientes CI, aceptación en la TUI, validación de la migración SQLite v3 y mediciones comparativas. Ver [protocolo](planning.md).
 
 ## Evidencia H6
 
