@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado:** H0, H0.5 y H1–H4 implementados y mergeados, con aceptación manual OK confirmada por el responsable el 2026-12-13. CI de main #35 verde en Linux, Windows y macOS. H5.A mergeado (PR #14, CI del PR verde); H5.B y spike H5.C en revisión. [Registro de aceptación](docs/quality.md#registro-de-aceptación-h0h4).
+**Estado:** H0, H0.5 y H1–H4 implementados y mergeados, con aceptación manual OK confirmada por el responsable el 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) están mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo opcional de Copilot. Smoke tests reales H5.A–C pendientes; H5.C no está habilitado como motor general. [Registro de aceptación](docs/quality.md#registro-de-aceptación-h0h4).
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
