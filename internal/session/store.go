@@ -17,6 +17,7 @@ import (
 
 	"github.com/gofrs/flock"
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
+	"github.com/lucasjaviluna/your-gear-v2/internal/workflow"
 	_ "modernc.org/sqlite"
 )
 
@@ -52,6 +53,7 @@ type Store struct {
 }
 
 type Session struct {
+	Workflow                                         workflow.State
 	ID, Scope, Workspace, Updated, State, ExternalID string
 	LastStatus, LastPrompt                           string
 	History                                          []agent.Message
@@ -153,7 +155,7 @@ func (s *Store) initialize(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 2 {
+	if version > 3 {
 		return errors.New("esquema de sesiones más nuevo que esta versión de Gear")
 	}
 	if version == 0 {
@@ -186,6 +188,17 @@ func (s *Store) initialize(ctx context.Context) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=2"); err != nil {
+			return err
+		}
+	}
+	if version < 3 {
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE sessions ADD COLUMN workflow BLOB"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE sessions ADD COLUMN benchmark BLOB"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=3"); err != nil {
 			return err
 		}
 	}
@@ -240,7 +253,57 @@ func (s *Store) Load(ctx context.Context, scope, id string) (Session, error) {
 	if len(history) > maxHistory || json.Unmarshal(history, &item.History) != nil || agent.ValidateMessages(item.History) != nil {
 		return Session{}, errors.New("historial de sesión inválido")
 	}
+	var data []byte
+	if err := s.db.QueryRowContext(ctx, "SELECT workflow FROM sessions WHERE id=? AND scope=?", id, scope).Scan(&data); err != nil {
+		return Session{}, err
+	}
+	if len(data) > 0 && json.Unmarshal(data, &item.Workflow) != nil {
+		return Session{}, errors.New("flujo de sesión inválido")
+	}
 	return item, nil
+}
+
+func (s *Store) SaveWorkflow(ctx context.Context, scope, id string, state workflow.State) error {
+	data, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	var sample []byte
+	if state.Benchmark != "" && state.Verdict != "" {
+		state.Task, state.Plan, state.Directory = "", "", ""
+		sample, err = json.Marshal(state)
+		if err != nil {
+			return err
+		}
+	}
+	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET workflow=?,benchmark=coalesce(?,benchmark),updated=? WHERE scope=? AND id=? AND state='ready'", data, sample, now(), scope, id)
+	if err != nil {
+		return err
+	}
+	return changed(res)
+}
+
+func (s *Store) Samples(ctx context.Context, scope, benchmark string) ([]workflow.State, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT benchmark FROM sessions WHERE scope=? AND benchmark IS NOT NULL", scope)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var samples []workflow.State
+	for rows.Next() {
+		var raw []byte
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		var sample workflow.State
+		if err := json.Unmarshal(raw, &sample); err != nil {
+			return nil, err
+		}
+		if sample.Benchmark == benchmark {
+			samples = append(samples, sample)
+		}
+	}
+	return samples, rows.Err()
 }
 
 func changed(res sql.Result) error {
@@ -281,9 +344,12 @@ func (s *Store) Begin(ctx context.Context, item Session, prompt string) (TurnJou
 }
 
 type Journal struct {
+	run               *workflow.Run
 	store             *Store
 	sessionID, turnID string
 }
+
+func (j *Journal) Track(run *workflow.Run) { j.run = run }
 
 // Record is called synchronously by the agent before publishing events and
 // especially before starting approved effects. Never use UI delivery as a
@@ -326,7 +392,14 @@ func (j *Journal) Record(event agent.Event) error {
 		if err != nil || len(history) > maxHistory {
 			return errors.New("límite de historial alcanzado")
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET history=?,state='ready' WHERE id=?", history, j.sessionID); err != nil {
+		var data []byte
+		if j.run != nil {
+			data, err = json.Marshal(j.run.State)
+			if err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE sessions SET history=?,workflow=?,state='ready' WHERE id=?", history, data, j.sessionID); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, "UPDATE turns SET status='completed' WHERE id=?", j.turnID)

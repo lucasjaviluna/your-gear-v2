@@ -11,11 +11,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	"github.com/lucasjaviluna/your-gear-v2/internal/session"
+	"github.com/lucasjaviluna/your-gear-v2/internal/workflow"
 )
 
 func (m *chat) scope() string { return session.Scope(m.identity) }
 
 func (m *chat) detachSaved() {
+	m.flow = workflow.State{}
 	m.saved = session.Session{}
 	m.contextSummary = session.Entry{}
 	m.resumePending = false
@@ -176,6 +178,10 @@ func (m *chat) restore(ctx context.Context, id string) error {
 	}
 	m.saved = item
 	m.readOnly = item.State == "review" || item.State == "archived"
+	m.flow = workflow.State{}
+	if item.State == "ready" {
+		m.flow = item.Workflow
+	}
 	m.recoveryData = ""
 	m.messages = append([]agent.Message(nil), item.History...)
 	m.workspace, m.shellEnabled = nil, false
@@ -201,6 +207,12 @@ func (m *chat) restore(ctx context.Context, id string) error {
 	m.historyIndex = len(m.inputHistory)
 	m.transcript.WriteString("\n[Sesión restaurada; no se reejecutó ninguna operación.]\n")
 	m.status = "Sesión restaurada"
+	if m.flow.Last() != "" {
+		m.transcript.WriteString(safeTerminal(m.flow.Report()) + "\n")
+		if m.flow.Last() != workflow.Direct {
+			m.transcript.WriteString("Usá /plan para revisar el flujo restaurado.\n")
+		}
+	}
 	if m.resumePending {
 		m.transcript.WriteString("Habilitá explícitamente el workspace original: " + safeTerminal(item.Workspace) + "\n")
 	}
