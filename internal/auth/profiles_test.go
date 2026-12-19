@@ -49,3 +49,23 @@ func TestNativeProfiles(t *testing.T) {
 		t.Fatal("invalid model identifier accepted")
 	}
 }
+
+func TestH5BProfiles(t *testing.T) {
+	store := Profiles{Dir: t.TempDir()}
+	gemini, err := store.AddGemini(t.Context(), "google", "gemini-test")
+	if err != nil || gemini.Provider != GeminiProvider || gemini.Mode != APIKeyMode {
+		t.Fatalf("Gemini: %+v %v", gemini, err)
+	}
+	router, err := store.AddOpenRouter(t.Context(), "router", "vendor/model")
+	if err != nil || router.Provider != OpenRouterProvider || router.Mode != APIKeyMode || router.CredentialRef == gemini.CredentialRef {
+		t.Fatalf("OpenRouter: %+v %v", router, err)
+	}
+	if actual, err := store.Get("router"); err != nil || actual != router {
+		t.Fatalf("persisted profile: %+v %v", actual, err)
+	}
+	for _, model := range []string{"../model", "openrouter/auto", "model", "vendor/model/extra"} {
+		if _, err := store.AddOpenRouter(t.Context(), "invalid", model); err == nil {
+			t.Fatalf("accepted invalid model %q", model)
+		}
+	}
+}

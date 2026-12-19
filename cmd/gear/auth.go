@@ -16,7 +16,7 @@ func (d dependencies) profileCommands() *cobra.Command {
 	var providerName string
 	add := &cobra.Command{
 		Use:   "add <perfil>",
-		Short: "Creá un perfil de OpenAI, ChatGPT, Anthropic u Ollama",
+		Short: "Creá un perfil de OpenAI, ChatGPT, Anthropic, Ollama, Gemini u OpenRouter",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			profiles, err := d.profiles()
@@ -40,6 +40,10 @@ func (d dependencies) profileCommands() *cobra.Command {
 				p, err = profiles.AddOpenAI(cmd.Context(), args[0], model)
 			case auth.AnthropicProvider:
 				p, err = profiles.AddAnthropic(cmd.Context(), args[0], model)
+			case auth.GeminiProvider:
+				p, err = profiles.AddGemini(cmd.Context(), args[0], model)
+			case auth.OpenRouterProvider:
+				p, err = profiles.AddOpenRouter(cmd.Context(), args[0], model)
 			case auth.OllamaProvider:
 				p, err = profiles.AddOllama(cmd.Context(), args[0], model)
 			default:
@@ -56,7 +60,7 @@ func (d dependencies) profileCommands() *cobra.Command {
 		},
 	}
 	add.Flags().StringVar(&model, "model", "", "Identificador exacto del modelo")
-	add.Flags().StringVar(&providerName, "provider", auth.OpenAIProvider, "openai, anthropic u ollama")
+	add.Flags().StringVar(&providerName, "provider", auth.OpenAIProvider, "openai, anthropic, ollama, gemini u openrouter")
 	add.Flags().BoolVar(&chatgpt, "chatgpt", false, "Vincular el perfil a un plan de ChatGPT")
 	list := &cobra.Command{
 		Use: "list", Short: "Mostrá los perfiles y modelos configurados", Args: cobra.NoArgs,
@@ -203,8 +207,13 @@ func (d dependencies) promptKey(cmd *cobra.Command, p auth.Profile, purpose stri
 }
 
 func (d dependencies) apiSource(p auth.Profile, key string) openAISession {
-	if p.Provider == auth.AnthropicProvider {
+	switch p.Provider {
+	case auth.AnthropicProvider:
 		return provider.NewAnthropic(key, p.Model)
+	case auth.GeminiProvider:
+		return provider.NewGemini(key, p.Model)
+	case auth.OpenRouterProvider:
+		return provider.NewOpenRouter(key, p.Model)
 	}
 	return d.openai(key, p.Model)
 }

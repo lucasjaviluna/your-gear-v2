@@ -116,3 +116,7 @@ La preparación por turno incorpora instrucciones de proyecto con alcance explí
 ## H5.A: proveedores nativos
 
 `internal/provider/native.go` adapta ambos protocolos al contrato existente de streaming y tools. La selección se realiza por proveedor/modalidad del perfil en `cmd/gear`; no modifica el runtime ni el almacenamiento. Se reutiliza el keyring mediante referencias aleatorias de perfil, Ollama nunca consulta credenciales y la identidad visible incorpora proveedor/modelo. Se eligió HTTP estándar para evitar una nueva dependencia y mantener control del transporte. La preservación de bloques de razonamiento opacos queda fuera del contrato inicial.
+
+## H5.B–C: transportes y runtime opcional
+
+ChatAPI en internal/provider/chat_api.go reutiliza el contrato Streamer/StreamTools y la prueba inocua de herramientas; adapta Chat Completions SSE para Gemini y OpenRouter. Las sesiones y aprobaciones permanecen en el core. La decisión de no preservar estado opaco evita ejecutar llamadas que no podrían reanudarse fielmente. El SDK de Copilot es un runtime agéntico, no un cliente de inferencia equivalente: se aísla en experiments/copilot-sdk con módulo propio y smoke fijo. No se incorpora al binario principal, no hereda permisos ni se conecta a SQLite de Gear. Integración productiva posterior requiere contrato explícito de runtime externo, cancelación, uso y checkpoints.

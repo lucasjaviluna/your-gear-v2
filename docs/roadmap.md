@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-13. H0.A–C, el spike de H0.D y H0.5.A–C están implementados. H1.A–C, H2.A–C, H3.A–C y H4.A–C están mergeados. La suite `go test -count=1 ./...` pasó en Windows después de ejecutar fuera del sandbox para permitir fixtures temporales. La validación de caché con una cuenta real y las pruebas restantes por modalidad y plataforma siguen pendientes. H5–H14 están pendientes de implementación.
+Actualizado: 2026-12-16. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A mergeado (PR #14, CI de PR verde). H5.B y spike H5.C propuestos juntos; CI y aceptación real pendientes. H6–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -51,9 +51,7 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-Avanzar con H5.A: proveedor Anthropic API y Ollama, precedido por una matriz de capacidades y contratos compartidos. La evaluación de caché real de H4.C y las validaciones restantes de H0/H0.5 continúan como pendientes independientes.
-
-H5.A: integración de Anthropic API y Ollama implementada en rama de desarrollo; CI y smoke tests autorizados pendientes. H5.B sigue tras revisión. H0–H4 tienen aceptación manual OK reportada por el responsable del proyecto y CI verde de main. Mantener los procedimientos como pruebas de regresión; no inferir métricas no suministradas.
+H5.A integrado por PR #14; CI del PR verde, smoke tests autorizados pendientes. H5.B: Gemini/OpenRouter mediante Chat Completions. H5.C: diagnóstico opcional del SDK de Copilot; no se habilita como motor general hasta resolver los gates descritos abajo. H0–H4 tienen aceptación manual OK reportada por el responsable del proyecto y CI verde de main. Mantener los procedimientos como pruebas de regresión; no inferir métricas no suministradas.
 
 ## Evidencia H4
 
@@ -105,4 +103,8 @@ H4.A–C integrados mediante PR #12: instrucciones de proyecto, presupuesto apro
 
 ## Evidencia H5.A
 
-Implementación propuesta: transportes nativos HTTP, SSE de Anthropic Messages y NDJSON de Ollama Chat, catálogo y diagnóstico, perfiles persistentes, keyring/efímero para Anthropic, modo local sin credenciales para Ollama, selector TUI, tool calling y uso reportado. Fixtures contractuales y pruebas de perfiles incluidas. CI de este incremento y smoke tests reales pendientes. Los modelos con razonamiento obligatorio no son compatibles con la representación de historial actual. H5.B y H5.C no se implementan en este incremento.
+Implementación mergeada (PR #14): transportes nativos HTTP, SSE de Anthropic Messages y NDJSON de Ollama Chat, catálogo y diagnóstico, perfiles persistentes, keyring/efímero para Anthropic, modo local sin credenciales para Ollama, selector TUI, tool calling y uso reportado. Fixtures contractuales y pruebas de perfiles incluidas. Último CI del PR #14 verde; smoke tests reales pendientes. Los modelos con razonamiento obligatorio no son compatibles con la representación de historial actual. H5.B y H5.C se abordan en el siguiente PR.
+
+## Evidencia H5.B y H5.C
+
+H5.B: perfiles Gemini y OpenRouter, transporte Chat Completions SSE, catálogo, diagnóstico, tools correlacionadas y uso reportado. Fixtures de dos rondas y errores incluidos. Se rechaza historial opaco no representable (p. ej. firmas de pensamiento); compatibilidad real depende del modelo. OpenRouter usa modelo explícito, sin fallback solicitado y sin proveedor alternativo configurado en Gear. H5.C: módulo experimental separado que utiliza SDK oficial de Copilot v1.0.13, verifica autenticación/catálogo y permite smoke fijo sin herramientas. No es todavía un adaptador Streamer ni una opción de TUI: el SDK posee su propio loop, persistencia y presupuesto. Gates: compilación del módulo opcional, smoke con cuenta autorizada, validación de denegación de herramientas y cancelación, diseño de runtime externo con checkpoints y uso por llamada antes de permitir trabajo de workspace. No marcar H5 cerrado por el merge de esta propuesta. Ver [proveedores](providers-auth.md#h5b-gemini-y-openrouter) y [experimento](../experiments/copilot-sdk/README.md).
