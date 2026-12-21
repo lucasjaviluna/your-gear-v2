@@ -2,7 +2,7 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado actual** · H0–H4 cuentan con [aceptación manual](docs/quality.md#registro-de-aceptación-h0h4). H5.A–B y el diagnóstico experimental de Copilot están integrados, con pruebas reales pendientes. H6 se integró mediante el PR #16. H7 está implementado en rama y pendiente de validación.
+**Estado actual** · H0–H4 cuentan con [aceptación manual](docs/quality.md#registro-de-aceptación-h0h4). H5.A–B y el diagnóstico experimental de Copilot están integrados, con pruebas reales pendientes. La [clasificación de tareas](docs/classification.md) y la [planificación SDD](docs/planning.md) se integraron en los PR [#16](https://github.com/lucasjaviluna/your-gear-v2/pull/16) y [#17](https://github.com/lucasjaviluna/your-gear-v2/pull/17). Quedan pendientes la aceptación interactiva y las mediciones con modelos reales. El [próximo hito](docs/roadmap.md#próximo-paso) es la integración opcional con YTK.
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 

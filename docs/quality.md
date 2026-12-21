@@ -40,3 +40,22 @@ Fecha de confirmación: 2026-12-13. Fuente: confirmación explícita del respons
 Evidencia automatizada independiente: [Go CI de main #35](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/49158754465), commit `d1e00decfd8a15155312a71ddc70f37891bc8a64`, resultado success en Linux, Windows y macOS. [PR H4 #12](https://github.com/lucasjaviluna/your-gear-v2/pull/12) mergeado.
 
 La confirmación manual es global: no se suministraron logs, modelos, versiones de SO, matriz detallada por escenario/modalidad/plataforma, ni valores de latencia o tokens. No se inventan esos datos ni se equipara la matriz automatizada a una matriz manual. Se cierra el pendiente de aceptación manual de H0–H4 según el responsable; las limitaciones técnicas conocidas y los procedimientos de regresión se mantienen. No se declara aceptación de H5–H14 ni aptitud de producción.
+
+## Regresiones de H6 y H7
+
+Desde la raíz del repositorio, ejecutá las pruebas específicas sin credenciales ni llamadas a modelos reales.
+
+```sh
+go test -count=1 ./internal/classify ./internal/workflow ./internal/session ./internal/tui
+```
+
+| Área | Qué se comprueba |
+| --- | --- |
+| Clasificación | Rutas, respuesta fragmentada, límites, errores, llamadas de herramientas inesperadas, cancelación y métricas del simulador v1. |
+| TUI | Respuesta tardía descartada, revisión manual de tareas ambiguas, edición y reanudación de la versión guardada. La implementación espera aprobación y permite rechazar una escritura. La especificación y la verificación reciben solo herramientas de lectura incluso con el shell habilitado. |
+| Sesiones | Migración de una base temporal con estructura v2, historial y preferencia de compactación. Aislamiento por perfil, persistencia del plan y reemplazo de muestras calificadas. |
+| Métricas | Separación de modalidades, suma de tiempos por etapa y exclusión de consumos parciales del promedio de tokens. |
+
+La prueba de migración reconstruye el esquema v2 en un directorio temporal. Para la aceptación manual, usá una copia de sesiones anteriores con Gear cerrado y conservá el original. Los binarios limitados a v2 rechazan la base migrada a v3.
+
+Siguen pendientes las pruebas interactivas de [H6](classification.md#aceptación-interactiva-pendiente) y [H7](planning.md#aceptación-pendiente). Registrá versión de Gear, sistema operativo, perfil sin credenciales, modelo y resultados. Para comparar ejecución directa y SDD, usá el mismo caso y modelo en copias limpias. Diferenciá consumo desconocido de cero tokens.
