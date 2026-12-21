@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-18. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) implementado en rama y pendiente de validación. H8–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
+Actualizado: 2026-12-21. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) integrado por PR #17. H6 y H7 tienen CI verde en `main` y aceptación interactiva pendiente. H8–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -51,15 +51,17 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-Validar la edición, aprobación, recuperación y verificación de H7. Comparar los dos modos con el mismo perfil y los casos versionados. Siguen pendientes las pruebas reales de H5.A–C y la medición del clasificador de H6 con modelos autorizados.
+Desarrollar H8.A–C con el [contrato de memoria independiente](decisions/0002-session-persistence.md). El conector debe poder detectar una instalación de YTK, configurarla de forma opcional y asociar memorias seleccionadas a la sesión de Gear. Al desactivarlo, Gear debe seguir operando sin consultas a YTK y conservar los datos para una reactivación compatible.
+
+En paralelo, completar las pruebas reales de H5, la evaluación de H6 con perfiles autorizados y el recorrido interactivo de H7. Ver [regresiones automatizadas y aceptación pendiente](quality.md#regresiones-de-h6-y-h7).
 
 ## Evidencia H7
 
-La rama incorpora planes editables, etapas de implementación y verificación, enrutamiento desde H6, trazas por etapa y cinco tareas para comparar ejecución directa y SDD. Compilación local correcta en Windows. Pendientes CI, aceptación en la TUI, validación de la migración SQLite v3 y mediciones comparativas. Ver [protocolo](planning.md).
+El [PR #17](https://github.com/lucasjaviluna/your-gear-v2/pull/17) incorporó planes editables, implementación y verificación, enrutamiento desde H6, trazas por etapa y cinco casos para comparar ejecución directa y SDD. Pasaron el [CI del PR](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/50426733086) y el [CI de main #50](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/50427009899). Falta validar la TUI, migrar una copia de sesiones reales de v2 a v3 y medir ambos modos con el mismo perfil según el [protocolo](planning.md).
 
 ## Evidencia H6
 
-Clasificación LLM opcional, rutas con límites de herramientas y revisión manual. Compilación local en Windows correcta. En el dataset v1, el simulador acertó 15 de 16 casos en cada métrica global de clase, complejidad y ruta. Ver [resultados por clase y alcance](classification.md#evaluación-v1). Pendientes la suite automatizada de H6, CI y la medición con modelos reales.
+Clasificación LLM opcional, rutas con límites de herramientas y revisión manual. Compilación local en Windows correcta. En el dataset v1, el simulador acertó 15 de 16 casos en cada métrica global de clase, complejidad y ruta. Ver [resultados por clase y alcance](classification.md#evaluación-v1). Pasaron el [CI del PR #16](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/50419632693) y el [CI de main #48](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/50421056469). Quedan pendientes la aceptación interactiva y la medición con modelos reales.
 
 ## Evidencia H0.A
 
