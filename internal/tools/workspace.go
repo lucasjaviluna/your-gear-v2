@@ -62,7 +62,8 @@ func (w *Workspace) root() (*os.Root, error) {
 
 func blocked(name string) bool {
 	s := strings.ToLower(name)
-	return s == ".git" || s == ".ssh" || s == ".aws" || s == ".gnupg" || s == ".npmrc" || s == ".netrc" ||
+	return s == ".ytk-memory" || s == ".ytk-memory.json" ||
+		s == ".git" || s == ".ssh" || s == ".aws" || s == ".gnupg" || s == ".npmrc" || s == ".netrc" ||
 		s == ".env" || strings.HasPrefix(s, ".env.") || s == "credentials" || s == "credentials.json" ||
 		strings.HasSuffix(s, ".pem") || strings.HasSuffix(s, ".key") || strings.HasSuffix(s, ".p12") ||
 		strings.HasPrefix(s, ".gear-tmp-")

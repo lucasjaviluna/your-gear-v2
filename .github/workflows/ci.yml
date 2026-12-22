@@ -29,6 +29,7 @@ jobs:
           unformatted=$(git ls-files -z -- '*.go' | xargs -0 gofmt -l)
           if [ -n "$unformatted" ]; then
             printf '%s\n' "$unformatted"
+            git ls-files -z -- '*.go' | xargs -0 gofmt -d
             exit 1
           fi
       - run: go mod verify

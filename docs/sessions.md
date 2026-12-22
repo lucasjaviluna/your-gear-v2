@@ -33,7 +33,7 @@ Solo se confirma historial del modelo cuando el turno completa. Los fragmentos y
 4. Abrir otra instancia simultánea: comprobar error de almacén ocupado. Ejecutar `/session doctor` y eliminar una sesión de prueba.
 5. Repetir con API key y plan elegibles y los tres sistemas. Registrar perfil/modelo, resultado y fallos sin secretos. Los tests automatizados no sustituyen estas pruebas reales.
 
-YTK permanece opcional y externo. El ID externo de sesión es un espacio reservado para H8; no se conecta ni se comparte SQLite en H3.
+YTK permanece opcional y externo. Desde H8, `external_id` registra la última sesión YTK cuyo guardado y cierre se confirmaron. Cada nota se etiqueta con el ID de la sesión de Gear. Desactivar YTK o borrar una sesión de Gear conserva las notas externas. Al reanudar, la conexión del workspace sigue siendo explícita. Ver [memoria del proyecto](memory.md).
 
 ## Cierre ordenado (H3)
 

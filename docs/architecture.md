@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. Los componentes de H5–H14 describen diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
+Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H8 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H9–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |
@@ -100,6 +100,8 @@ Cuatro rondas, cuatro llamadas, cinco minutos, 256 KiB de texto y 100.000 tokens
 ## H3 / H8: dos dominios de persistencia
 
 YG2 posee `SessionStore` y su SQLite operacional; YTK posee su SQLite/FTS5 de memorias seleccionadas. No hay tablas compartidas, acceso SQL cruzado ni dependencia obligatoria. H3 incorpora almacenamiento, historial y recuperación sin instalar YTK; H8 incorpora el conector opcional y referencias de sesión de memoria, sin trasladar transcripts a YTK. Ver [ADR 0002](decisions/0002-session-persistence.md).
+
+El paquete `internal/memory` implementa `MemoryConnector` mediante la CLI standalone de YTK y un cliente MCP por stdio limitado a búsqueda, inicio, guardado y cierre. La TUI administra instalación, consentimiento y configuración. El loop recibe una función opcional de recuperación por turno, sin importar el adaptador. Calcula el presupuesto con la representación completa y descarta primero las notas opcionales. El journal recibe un aviso de estado sin el contenido recuperado. Ver [contrato y límites de H8](memory.md).
 
 ## H3: implementación operacional
 
