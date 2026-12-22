@@ -253,7 +253,7 @@ func (y YTK) Retrieve(ctx context.Context, query string) ([]Entry, error) {
 				if item.ProjectID != y.Project || (y.Area != "" && item.Area != y.Area) || item.Status != "active" || item.ID == "" {
 					return protocol
 				}
-				if !sensitive(item.Title + " " + item.Content) && !containsEntry(entries, item.ID) {
+				if !sensitive(item.Title+" "+item.Content) && !containsEntry(entries, item.ID) {
 					entries = append(entries, item.Entry)
 				}
 				if len(entries) == 3 {

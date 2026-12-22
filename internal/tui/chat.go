@@ -339,8 +339,8 @@ func (m *chat) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *chat) startTurn(prompt string) tea.Cmd {
 	m.retryPrompt = ""
-	if prompt == "/memory" || strings.HasPrefix(prompt, "/memory ") || strings.HasPrefix(prompt, "/memory\n") {
-		return m.memoryCommand(strings.TrimPrefix(prompt, "/memory"))
+	if fields := strings.Fields(prompt); len(fields) > 0 && strings.EqualFold(fields[0], "/memory") {
+		return m.memoryCommand(strings.TrimPrefix(prompt, fields[0]))
 	}
 	switch prompt {
 	case "/compact":

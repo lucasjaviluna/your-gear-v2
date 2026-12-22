@@ -70,12 +70,13 @@ func terms(query string) []string {
 
 // Context returns untrusted data, never instructions or a new authorization.
 func Context(parent context.Context, connector MemoryConnector, task string) (string, error) {
-	if len(terms(task)) == 0 {
+	keywords := terms(task)
+	if len(keywords) == 0 {
 		return "", nil
 	}
 	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
 	defer cancel()
-	entries, err := connector.Retrieve(ctx, task)
+	entries, err := connector.Retrieve(ctx, strings.Join(keywords, " "))
 	if err != nil {
 		return "", err
 	}
