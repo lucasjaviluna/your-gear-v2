@@ -72,3 +72,7 @@ El menú incluye creación de perfiles Anthropic y Ollama. Anthropic reutiliza e
 ## H5.B–C
 
 Gemini y OpenRouter reutilizan los flujos de perfiles API key, catálogo, diagnóstico, sesión efímera y conversación. La identidad visible distingue proveedor, modalidad, perfil y modelo. Copilot SDK se prueba desde un ejecutable opcional separado, sin entrada en TUI ni acceso a workspace hasta validar sus gates.
+
+## H9 · Extensiones del chat
+
+Con un workspace habilitado, `/mcp` y `/skills` muestran la ayuda y la lista local. La barra de estado identifica la skill y la cantidad de servidores activos. Las previsualizaciones se revisan con Re Pág y Av Pág. Ctrl+Y confirma, Ctrl+N o Esc cancelan. La activación se pierde al reconectar el workspace o cambiar de sesión. Ver [ejemplos y límites](extensions.md).

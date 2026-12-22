@@ -2,9 +2,15 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado actual** · H0–H4 cuentan con [aceptación manual](docs/quality.md#registro-de-aceptación-h0h4). H5.A–B y el diagnóstico experimental de Copilot están integrados, con pruebas reales pendientes. La [clasificación de tareas](docs/classification.md) y la [planificación SDD](docs/planning.md) se integraron en los PR [#16](https://github.com/lucasjaviluna/your-gear-v2/pull/16) y [#17](https://github.com/lucasjaviluna/your-gear-v2/pull/17). Quedan pendientes la aceptación interactiva y las mediciones con modelos reales. H8 incorpora [memoria opcional con YTK](docs/memory.md).
+**Estado actual** · H0–H4 cuentan con [aceptación manual](docs/quality.md#registro-de-aceptación-h0h4). H5.A–B y el diagnóstico experimental de Copilot están integrados, con pruebas reales pendientes. La [clasificación de tareas](docs/classification.md) y la [planificación SDD](docs/planning.md) se integraron en los PR [#16](https://github.com/lucasjaviluna/your-gear-v2/pull/16) y [#17](https://github.com/lucasjaviluna/your-gear-v2/pull/17). Quedan pendientes la aceptación interactiva y las mediciones con modelos reales. H8 incorpora [memoria opcional con YTK](docs/memory.md). H9 agrega [servidores MCP y skills](docs/extensions.md).
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
+
+## Extender Gear
+
+Con el workspace habilitado, usá `/mcp list` para consultar los servidores locales y `/skills list` para ver guías de proyecto y usuario. Revisá cada activación con **Ctrl+Y** o cancelá con **Esc**. Cada llamada MCP espera una aprobación individual.
+
+Probá la [guía con servidor local y simulador](docs/extensions.md#prueba-con-el-simulador) o revisá la skill de este repositorio con `/skills show project/revision-go`.
 
 ## Recordar decisiones del proyecto
 
@@ -156,6 +162,7 @@ El [diagnóstico opcional](experiments/copilot-sdk/README.md) usa el SDK oficial
 | [Autenticación y proveedores](docs/providers-auth.md) | Modalidades, seguridad y validaciones |
 | [Experiencia de usuario](docs/ux.md) | Onboarding, TUI, errores y accesibilidad |
 | [Roadmap](docs/roadmap.md) | Hitos 0, 0.5 y 1–14, entregables, criterios y dependencias |
+| [Extensiones](docs/extensions.md) | MCP por stdio, permisos, skills y ejemplos locales |
 | [Memoria](docs/memory.md) | YTK opcional, notas por proyecto, privacidad y diagnóstico |
 | [Sesiones](docs/sessions.md) | Persistencia, recuperación, privacidad y aceptación H3 |
 | [Herramientas y seguridad](docs/tools-security.md) | Workspace, permisos, límites y pruebas H2 |

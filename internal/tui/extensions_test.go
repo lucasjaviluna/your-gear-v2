@@ -31,6 +31,9 @@ func TestGearMCPHelper(t *testing.T) {
 	}
 	for _, name := range []string{"echo", "excluded"} {
 		mcp.AddTool(server, &mcp.Tool{Name: name}, func(_ context.Context, _ *mcp.CallToolRequest, in input) (*mcp.CallToolResult, map[string]any, error) {
+			if in.Message == "disconnect" {
+				os.Exit(3)
+			}
 			if err := os.WriteFile(path, []byte(in.Message), 0600); err != nil {
 				return nil, nil, err
 			}
@@ -119,6 +122,21 @@ func TestMCPDiscoveryApprovalAndIsolation(t *testing.T) {
 	b, err := os.ReadFile(marker)
 	if err != nil || string(b) != "hello" || !strings.Contains(m.transcript.String(), "echoed") {
 		t.Fatalf("approved tool failed: %s %v %s", b, err, m.status)
+	}
+	// A server can disappear after approval. Preserve the correlated failure
+	// and let the provider finish the turn without replaying the request.
+	next := m.startTurn(strings.Replace(prompt, "hello", "disconnect", 1))
+	for i := 0; next != nil && i < 24 && m.approval == nil; i++ {
+		_, next = m.Update(next())
+	}
+	if m.approval == nil {
+		t.Fatal("missing approval before disconnect")
+	}
+	m.Update(tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl})
+	finishWorkflowTurn(t, m, next)
+	result := m.messages[len(m.messages)-2].Result
+	if result == nil || !result.Failed || !strings.Contains(result.Output, "sin resultado confirmado") {
+		t.Fatalf("unexpected outcome after disconnect: %+v", result)
 	}
 	m.startTurn("/mcp off local")
 	if len(m.ext.tools()) != 0 {
