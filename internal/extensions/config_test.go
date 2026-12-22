@@ -56,7 +56,8 @@ func TestToolArgumentsAndPreview(t *testing.T) {
 	schema := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
-			"name": map[string]any{"type": "string"},
+			"name":  map[string]any{"type": "string"},
+			"count": map[string]any{"type": "integer"},
 		},
 		"required":             []string{"name"},
 		"additionalProperties": false,
@@ -74,6 +75,10 @@ func TestToolArgumentsAndPreview(t *testing.T) {
 		if tool.Validate([]byte(raw)) == nil {
 			t.Errorf("accepted %s", raw)
 		}
+	}
+	numeric, err := e.arguments([]byte(`{"input":"{\"name\":\"ok\",\"count\":9007199254740993}"}`))
+	if err != nil || !strings.Contains(string(numeric), "9007199254740993") {
+		t.Fatalf("numeric argument changed: %s %v", numeric, err)
 	}
 	raw := []byte(`{"input":"{\"name\":\"hola\"}"}`)
 	prepared, err := tool.Prepare(t.Context(), raw)

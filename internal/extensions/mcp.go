@@ -140,12 +140,14 @@ func (e endpoint) arguments(raw json.RawMessage) (json.RawMessage, error) {
 		return nil, invalid
 	}
 	input := envelope["input"]
-	if !json.Valid([]byte(input)) {
+	// jsonschema-go treats json.Number as a Go string. Validate standard
+	// decoded JSON types, then preserve numeric literals for preview and send.
+	if json.Unmarshal([]byte(input), &args) != nil || args == nil || e.validator.Validate(args) != nil {
 		return nil, invalid
 	}
 	d := json.NewDecoder(strings.NewReader(input))
 	d.UseNumber()
-	if d.Decode(&args) != nil || args == nil || e.validator.Validate(args) != nil {
+	if d.Decode(&args) != nil {
 		return nil, invalid
 	}
 	b, err := json.Marshal(args)
