@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H8 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H9–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
+Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H9 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H10–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |
@@ -11,8 +11,8 @@ Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK conf
 | Modelos | OpenAI Go SDK / transporte oficial según auth; Anthropic Messages HTTP/SSE; Ollama HTTP/NDJSON |
 | Motores externos | SDK oficial de Copilot y adaptadores explícitos, opcionales |
 | Auth | API keys, OAuth 2.0/PKCE cuando corresponda, keyring OS |
-| Persistencia | SQLite propia de YG2, `database/sql`; preferencia `modernc.org/sqlite` (versión por validar en H3.A), migraciones versionadas |
-| MCP | SDK oficial Go |
+| Persistencia | SQLite propia de YG2 con `database/sql`, `modernc.org/sqlite` y migraciones versionadas |
+| MCP | SDK oficial Go v1.8.0 por stdio para H9, cliente dedicado para YTK |
 | Memoria | Your Team Knowledge (YTK), mediante contrato desacoplado |
 | Telemetría | slog, OpenTelemetry cuando aporte valor |
 | Calidad y release | Go testing, GitHub Actions, GoReleaser |
@@ -122,3 +122,9 @@ La preparación por turno incorpora instrucciones de proyecto con alcance explí
 ## H5.B–C: transportes y runtime opcional
 
 ChatAPI en internal/provider/chat_api.go reutiliza el contrato Streamer/StreamTools y la prueba inocua de herramientas; adapta Chat Completions SSE para Gemini y OpenRouter. Las sesiones y aprobaciones permanecen en el core. La decisión de no preservar estado opaco evita ejecutar llamadas que no podrían reanudarse fielmente. El SDK de Copilot es un runtime agéntico, no un cliente de inferencia equivalente: se aísla en experiments/copilot-sdk con módulo propio y smoke fijo. No se incorpora al binario principal, no hereda permisos ni se conecta a SQLite de Gear. Integración productiva posterior requiere contrato explícito de runtime externo, cancelación, uso y checkpoints.
+
+## H9 · Extensiones
+
+`internal/extensions` lee las definiciones del usuario y expone cada herramienta MCP seleccionada como `agent.RegisteredTool`. La TUI decide si corresponde agregarla al registro de ese turno. El loop valida el lote, pide aprobación, registra la decisión y, cuando hay persistencia, guarda la intención antes del efecto. El adaptador comprueba de nuevo el catálogo y llama al servidor una sola vez. Los resultados conservan el ID de la llamada.
+
+Una skill aporta texto al contexto opcional de usuario. El motor conserva el prompt original en SQLite y calcula el tamaño de la solicitud con la guía y la memoria antes de enviarla. Se priorizan los mensajes e instrucciones obligatorios, después la skill seleccionada y finalmente las notas de YTK. La [guía de extensiones](extensions.md) documenta los límites y el ciclo de vida.

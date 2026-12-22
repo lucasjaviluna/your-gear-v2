@@ -49,3 +49,9 @@ Tests unitarios y de integración agregados; CI de main #35 verde. **Resultado d
 ## Contexto para seleccionar comandos
 
 Cada turno de workspace comunica al modelo el SO, arquitectura, raíz lógica (cwd de comandos), formato de rutas, capacidades actuales y recomendaciones de sintaxis. Con shell habilitado, se añade un inventario acotado de nombres detectados por `exec.LookPath` (sin ejecutar programas; wrappers .cmd/.bat identificados en Windows). Con shell deshabilitado no se realiza ese inventario. No se transmiten las rutas absolutas, valores de variables, PATH, usuario ni hostname en este contexto. El inventario no garantiza ejecución exitosa, no es una lista de autorización y no habilita permisos. El contexto se antepone a cada ronda y no se conserva en el historial. Las herramientas/resultados pueden revelar información adicional según el uso autorizado.
+
+## H9 · Procesos y herramientas MCP
+
+El descubrimiento inicia un proceso con los permisos del usuario y requiere una revisión independiente. La definición se lee del directorio del usuario. El comando es absoluto, se comprueba su SHA-256 y se arranca sin shell implícito con un entorno reducido. Los argumentos pueden referenciar scripts u otros recursos que quedan fuera de esa huella. Revisá su procedencia antes de confirmar.
+
+Las herramientas se registran con espacio de nombres y solo en turnos de workspace que permiten efectos. La preparación valida el JSON y la aprobación corresponde a la carga normalizada que se enviará. El servidor se vuelve a identificar antes de invocarlo. La descripción, el esquema y la salida son datos de terceros. Si la conexión se corta después de enviar una operación, puede haber efectos externos sin confirmar. Revisalos antes de intentar de nuevo. Ver [límites de MCP y skills](extensions.md).
