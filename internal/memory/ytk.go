@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -280,9 +279,12 @@ func (y YTK) Save(ctx context.Context, note Note) (string, error) {
 			return protocol
 		}
 		args := object{
-			"type": note.Type, "title": note.Title, "content": note.Content,
-			"sessionId": started.SessionID, "source": "your-gear-v2",
-			"tags": []string{"gear-session:" + note.Session},
+			"type":      note.Type,
+			"title":     note.Title,
+			"content":   note.Content,
+			"sessionId": started.SessionID,
+			"source":    "your-gear-v2",
+			"tags":      []string{"gear-session:" + note.Session},
 		}
 		var saved struct {
 			Stored  bool
