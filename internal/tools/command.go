@@ -16,6 +16,10 @@ import (
 
 const commandTimeout = 30 * time.Second
 
+// ConfigureChild applies Gear's platform cancellation policy to a child
+// created with exec.CommandContext, before calling Start.
+func ConfigureChild(cmd *exec.Cmd) { configureProcess(cmd) }
+
 // captureOutput keeps draining both pipes but never retains more than the cap.
 type captureOutput struct {
 	mu      sync.Mutex

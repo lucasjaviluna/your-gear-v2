@@ -36,7 +36,7 @@ type memoryResult struct {
 	err           error
 }
 
-func (m *chat) memoryMessage(text string) {
+func (m *chat) localNotice(text string) {
 	m.transcript.WriteString("\n" + safeTerminal(text) + "\n")
 	m.updateHistory()
 	m.history.GotoBottom()
@@ -53,7 +53,7 @@ func (m *chat) refreshMemory() {
 	}
 	cfg, err := project.Load()
 	if err != nil {
-		m.memoryMessage("Configuración de memoria inválida · se continúa sin YTK")
+		m.localNotice("Configuración de memoria inválida · se continúa sin YTK")
 		return
 	}
 	if cfg.Enabled {
@@ -89,7 +89,7 @@ func (m *chat) beginMemory() tea.Cmd {
 
 func (m *chat) confirmMemory(preview string, work func(context.Context) memoryResult) {
 	m.memoryJob = &memoryOp{work: work}
-	m.memoryMessage(preview + "\nCtrl+Y confirmar · Esc cancelar")
+	m.localNotice(preview + "\nCtrl+Y confirmar · Esc cancelar")
 	m.status = "YTK · revisá la operación · Ctrl+Y confirmar · Esc cancelar"
 }
 
@@ -128,7 +128,7 @@ func (m *chat) receiveMemory(r memoryResult) {
 	m.memoryJob = nil
 	if r.err != nil {
 		m.status = "YTK · " + safeTerminal(r.err.Error())
-		m.memoryMessage(m.status)
+		m.localNotice(m.status)
 		m.refreshMemory()
 		return
 	}
@@ -164,7 +164,7 @@ func (m *chat) receiveMemory(r memoryResult) {
 		}
 	}
 	m.refreshMemory()
-	m.memoryMessage(r.message)
+	m.localNotice(r.message)
 	m.status = "YTK · operación completada"
 }
 
@@ -258,7 +258,7 @@ func (m *chat) memoryCommand(arg string) tea.Cmd {
 				status += "\nÚltima sesión YTK vinculada: " + m.saved.ExternalID
 			}
 		}
-		m.memoryMessage(memoryHelp + "\n" + status)
+		m.localNotice(memoryHelp + "\n" + status)
 		m.status = "Memoria del proyecto"
 		return nil
 	}

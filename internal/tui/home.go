@@ -130,6 +130,10 @@ func (m *home) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 	if m.chat != nil {
 		if key, ok := msg.(tea.KeyPressMsg); ok && key.String() == "ctrl+b" {
+			if m.chat.ext.job != nil {
+				m.chat.cancelExtension()
+				return m, nil
+			}
 			if m.chat.memoryJob != nil {
 				m.chat.cancelMemory()
 				return m, nil
