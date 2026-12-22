@@ -26,10 +26,15 @@ const fingerprint = "9719f27be374283cbf64ab1c7d9ea0a0d17d95c1ed2993c9c88f71261c1
 const releaseURL = "https://github.com/lucasjaviluna/your-team-knowledge/releases/download/v" + Version + "/"
 const maxBinary = 64 << 20
 
-var archives = map[string]string{
-	"linux_amd64.tar.gz":  "211f6383da5af27c23eb48ef67ba9374bff46bc044700ac31fcd802b3ea48a91",
-	"darwin_arm64.tar.gz": "8c4c75ac98614856f8398e722f292c975aee7e07212f7590acac28f205444525",
-	"windows_amd64.zip":   "f767366b3a5c9f151581ce82771c993d83b0871025dd8802047cbbb90a01b593",
+type packageInfo struct {
+	hash                  string
+	archiveID, manifestID int
+}
+
+var archives = map[string]packageInfo{
+	"darwin_arm64.tar.gz": {"8c4c75ac98614856f8398e722f292c975aee7e07212f7590acac28f205444525", 851985409, 851985348},
+	"linux_amd64.tar.gz":  {"211f6383da5af27c23eb48ef67ba9374bff46bc044700ac31fcd802b3ea48a91", 851985239, 851985231},
+	"windows_amd64.zip":   {"f767366b3a5c9f151581ce82771c993d83b0871025dd8802047cbbb90a01b593", 851985336, 851985272},
 }
 
 var errIntegrity = errors.New("paquete YTK incompatible o verificación de integridad fallida")
@@ -91,7 +96,27 @@ func bounded(r io.Reader, limit int64) ([]byte, error) {
 	return b, nil
 }
 
-func download(ctx context.Context, name string, limit int64) ([]byte, error) {
+func download(ctx context.Context, name string, assetID int, limit int64) ([]byte, error) {
+	// Retry only idempotent GETs. The alternate URL addresses the same
+	// immutable release asset and cannot change the trust policy.
+	urls := []string{releaseURL + name, fmt.Sprintf("https://api.github.com/repos/lucasjaviluna/your-team-knowledge/releases/assets/%d", assetID), releaseURL + name}
+	for attempt, url := range urls {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(time.Duration(attempt) * time.Second):
+			}
+		}
+		b, err := fetchAsset(ctx, url, limit)
+		if err == nil || errors.Is(err, errIntegrity) || attempt == len(urls)-1 {
+			return b, err
+		}
+	}
+	return nil, errIntegrity
+}
+
+func fetchAsset(ctx context.Context, url string, limit int64) ([]byte, error) {
 	client := &http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		host := req.URL.Hostname()
 		if len(via) > 4 || req.URL.Scheme != "https" || (host != "github.com" && host != "release-assets.githubusercontent.com" && host != "objects.githubusercontent.com") {
@@ -99,10 +124,11 @@ func download(ctx context.Context, name string, limit int64) ([]byte, error) {
 		}
 		return nil
 	}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, releaseURL+name, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, errIntegrity
 	}
+	req.Header.Set("Accept", "application/octet-stream")
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, errors.New("no se pudo descargar YTK desde GitHub Releases")
@@ -155,20 +181,20 @@ func (p Project) Install(parent context.Context) error {
 	defer cancel()
 	format, exe := target()
 	key := runtime.GOOS + "_" + runtime.GOARCH + "." + format
-	hash := archives[key]
-	if hash == "" {
+	pkg, ok := archives[key]
+	if !ok {
 		return errors.New("sin paquete aprobado para esta plataforma")
 	}
 	name := "ytk-memory_" + Version + "_" + key
-	raw, err := download(ctx, name+".manifest.json", 4096)
+	raw, err := download(ctx, name+".manifest.json", pkg.manifestID, 4096)
 	if err != nil {
 		return err
 	}
-	data, err := download(ctx, name, 24<<20)
+	data, err := download(ctx, name, pkg.archiveID, 24<<20)
 	if err != nil {
 		return err
 	}
-	if err := verify(raw, data, name, hash, fingerprint); err != nil {
+	if err := verify(raw, data, name, pkg.hash, fingerprint); err != nil {
 		return err
 	}
 	binary, err := unpack(data, exe)

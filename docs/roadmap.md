@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-21. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) integrado por PR #17. H6 y H7 tienen CI verde en `main` y aceptación interactiva pendiente. H8–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
+Actualizado: 2026-12-21. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) integrado por PR #17. H6 y H7 tienen CI verde en `main` y aceptación interactiva pendiente. El [PR #18](https://github.com/lucasjaviluna/your-gear-v2/pull/18) consolidó las pruebas de H6–H7. [H8.A–C](memory.md) implementados en el [PR #19](https://github.com/lucasjaviluna/your-gear-v2/pull/19), con aceptación manual pendiente. H9–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -51,9 +51,15 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-Desarrollar H8.A–C con el [contrato de memoria independiente](decisions/0002-session-persistence.md). El conector debe poder detectar una instalación de YTK, configurarla de forma opcional y asociar memorias seleccionadas a la sesión de Gear. Al desactivarlo, Gear debe seguir operando sin consultas a YTK y conservar los datos para una reactivación compatible.
+Validar [H8 en una terminal](memory.md#aceptación-manual) y continuar con H9.A–C. El siguiente desarrollo contempla descubrimiento MCP, ciclo de vida de servidores, autorización de herramientas externas y skills con alcance explícito. El cliente de H8 queda restringido a YTK.
 
 En paralelo, completar las pruebas reales de H5, la evaluación de H6 con perfiles autorizados y el recorrido interactivo de H7. Ver [regresiones automatizadas y aceptación pendiente](quality.md#regresiones-de-h6-y-h7).
+
+## Evidencia H8
+
+- **H8.A** incluye el contrato `MemoryConnector`, diagnóstico de versión y esquema, tiempos máximos y recuperación opcional en el turno.
+- **H8.B** incorpora detección de binarios, descarga firmada desde la TUI, previsualización y activación por proyecto e identidad. No ejecuta el setup de otros hosts.
+- **H8.C** cubre búsqueda acotada, notas y resúmenes confirmados, vínculo entre sesiones y reactivación de la misma base. La [prueba de integración](../.github/workflows/ytk.yml) usa YTK real y datos sintéticos. Queda pendiente la aceptación interactiva con un perfil autorizado.
 
 ## Evidencia H7
 

@@ -2,9 +2,15 @@
 
 > Harness agéntico local, extensible y seguro, escrito en Go.
 
-**Estado actual** · H0–H4 cuentan con [aceptación manual](docs/quality.md#registro-de-aceptación-h0h4). H5.A–B y el diagnóstico experimental de Copilot están integrados, con pruebas reales pendientes. La [clasificación de tareas](docs/classification.md) y la [planificación SDD](docs/planning.md) se integraron en los PR [#16](https://github.com/lucasjaviluna/your-gear-v2/pull/16) y [#17](https://github.com/lucasjaviluna/your-gear-v2/pull/17). Quedan pendientes la aceptación interactiva y las mediciones con modelos reales. El [próximo hito](docs/roadmap.md#próximo-paso) es la integración opcional con YTK.
+**Estado actual** · H0–H4 cuentan con [aceptación manual](docs/quality.md#registro-de-aceptación-h0h4). H5.A–B y el diagnóstico experimental de Copilot están integrados, con pruebas reales pendientes. La [clasificación de tareas](docs/classification.md) y la [planificación SDD](docs/planning.md) se integraron en los PR [#16](https://github.com/lucasjaviluna/your-gear-v2/pull/16) y [#17](https://github.com/lucasjaviluna/your-gear-v2/pull/17). Quedan pendientes la aceptación interactiva y las mediciones con modelos reales. H8 incorpora [memoria opcional con YTK](docs/memory.md).
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
+
+## Recordar decisiones del proyecto
+
+Abrí `/workspace RUTA` y escribí `/memory`. Si ya tenés YTK 0.1.14 en el PATH, usá `/memory on`. Para descargar la versión firmada desde Gear, usá `/memory install` y después `/memory on`. Revisá cada propuesta y confirmá con **Ctrl+Y** o cancelá con **Esc**.
+
+Después del primer turno, probá `/memory save decision Importes | Guardar el dinero en centavos` y `/memory search centavos`. Con la memoria activa, el modelo del perfil puede recibir notas del proyecto. `/memory off` detiene las consultas y conserva los datos. Consultá [instalación, permisos y pruebas](docs/memory.md).
 
 ## Planificar un cambio
 
@@ -150,6 +156,7 @@ El [diagnóstico opcional](experiments/copilot-sdk/README.md) usa el SDK oficial
 | [Autenticación y proveedores](docs/providers-auth.md) | Modalidades, seguridad y validaciones |
 | [Experiencia de usuario](docs/ux.md) | Onboarding, TUI, errores y accesibilidad |
 | [Roadmap](docs/roadmap.md) | Hitos 0, 0.5 y 1–14, entregables, criterios y dependencias |
+| [Memoria](docs/memory.md) | YTK opcional, notas por proyecto, privacidad y diagnóstico |
 | [Sesiones](docs/sessions.md) | Persistencia, recuperación, privacidad y aceptación H3 |
 | [Herramientas y seguridad](docs/tools-security.md) | Workspace, permisos, límites y pruebas H2 |
 | [Calidad y evaluación](docs/quality.md) | Pruebas, seguridad, métricas y releases |

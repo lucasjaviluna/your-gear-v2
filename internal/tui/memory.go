@@ -182,11 +182,11 @@ func (m *chat) memoryCommand(arg string) tea.Cmd {
 	op, value, _ := strings.Cut(strings.TrimSpace(arg), " ")
 	value = strings.TrimSpace(value)
 	if op == "off" && value == "" {
+		m.knowledge = nil
 		if err := p.Disable(); err != nil {
-			m.status = "No se pudo desactivar la memoria · revisá la configuración local"
+			m.status = "Memoria desactivada solo en este chat · no se pudo guardar la preferencia"
 			return nil
 		}
-		m.knowledge = nil
 		m.status = "Memoria desactivada · datos conservados"
 		return nil
 	}
@@ -228,7 +228,9 @@ func (m *chat) memoryCommand(arg string) tea.Cmd {
 			m.status = "Completá un turno en una sesión activa antes de guardar"
 			return nil
 		}
-		item, err := m.store.Load(m.ctx, m.scope(), m.saved.ID)
+		ctx, cancel := context.WithTimeout(m.ctx, 2*time.Second)
+		defer cancel()
+		item, err := m.store.Load(ctx, m.scope(), m.saved.ID)
 		if err != nil || item.State != "ready" || item.Workspace != m.workspace.Path() {
 			m.status = "Se requiere una sesión lista en este proyecto"
 			return nil

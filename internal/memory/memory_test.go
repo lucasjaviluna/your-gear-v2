@@ -148,3 +148,37 @@ func TestProjectRejectsConfigOutsideStorage(t *testing.T) {
 		t.Fatal("workspace configuration redirected Gear outside its memory directory")
 	}
 }
+
+func TestPreviewExistingWorkspaceConfigAndConfirmChangedBinary(t *testing.T) {
+	workspace, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := Project{Root: t.TempDir(), Workspace: workspace, Scope: "one"}
+	db := filepath.Join(workspace, ".ytk-memory", "ytk-memory.sqlite")
+	for _, path := range []string{db, p.Managed()} {
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("placeholder"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data := []byte(`{"project_slug":"billing","default_area":"payments"}`)
+	if err := os.WriteFile(filepath.Join(workspace, ".ytk-memory.json"), data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := p.Preview()
+	if err != nil || preview.Project != "billing" || preview.Area != "payments" || preview.Database != db || preview.Action != "reuse" {
+		t.Fatalf("existing workspace: %+v %v", preview, err)
+	}
+	if err := os.WriteFile(p.Managed(), []byte("changed"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Enable(t.Context(), preview); err == nil || !strings.Contains(err.Error(), "cambió la propuesta") {
+		t.Fatalf("unreviewed change: %v", err)
+	}
+	if cfg, err := p.Load(); err != nil || cfg.Enabled {
+		t.Fatalf("activation persisted: %+v %v", cfg, err)
+	}
+}

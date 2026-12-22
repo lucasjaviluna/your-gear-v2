@@ -34,7 +34,7 @@ func Local(workspace, scope string) (Project, error) {
 		return Project{}, errors.New("directorio local de memoria no disponible")
 	}
 	root = filepath.Join(root, "your-gear", "memory")
-	if inside(workspace, root) {
+	if inside(workspace, root) || inside(root, workspace) {
 		return Project{}, errors.New("elegí un proyecto que no incluya la configuración de Gear")
 	}
 	return Project{Root: root, Workspace: workspace, Scope: scope}, nil
@@ -135,7 +135,7 @@ func (p Project) discover(c *Config) error {
 		c.Database = filepath.Clean(c.Database)
 		dir := filepath.Join(p.Workspace, ".ytk-memory")
 		parent, err := filepath.EvalSymlinks(filepath.Dir(c.Database))
-		if err != nil || !inside(dir, parent) || c.Project == "" {
+		if err != nil || parent != filepath.Dir(c.Database) || !inside(dir, parent) || c.Project == "" || sensitive(c.Project+" "+c.Area) {
 			return errors.New("para reutilizar YTK se requiere proyecto y base existente en .ytk-memory")
 		}
 		return nil

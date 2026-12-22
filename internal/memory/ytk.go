@@ -237,9 +237,13 @@ func (y YTK) withClient(parent context.Context, fn func(*client) error) error {
 }
 
 func (y YTK) Retrieve(ctx context.Context, query string) ([]Entry, error) {
+	keywords := terms(query)
+	if len(keywords) == 0 {
+		return nil, nil
+	}
 	var entries []Entry
 	err := y.withClient(ctx, func(c *client) error {
-		for _, term := range terms(query) {
+		for _, term := range keywords {
 			var r struct {
 				Entries []struct {
 					Entry
