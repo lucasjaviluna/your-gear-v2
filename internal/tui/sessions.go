@@ -17,6 +17,7 @@ import (
 func (m *chat) scope() string { return session.Scope(m.identity) }
 
 func (m *chat) detachSaved() {
+	m.knowledge = nil
 	m.flow = workflow.State{}
 	m.saved = session.Session{}
 	m.contextSummary = session.Entry{}
@@ -176,6 +177,7 @@ func (m *chat) restore(ctx context.Context, id string) error {
 	if item.State == "running" {
 		return errors.New("sesión todavía running; reiniciá Gear para recuperar")
 	}
+	m.knowledge = nil
 	m.saved = item
 	m.readOnly = item.State == "review" || item.State == "archived"
 	m.flow = workflow.State{}

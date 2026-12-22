@@ -28,7 +28,7 @@ const (
 )
 
 // SessionStore is the operational persistence contract used by the TUI.
-// It is intentionally unrelated to the future memory connector.
+// Optional memory bindings never own the operational session.
 type SessionStore interface {
 	Create(context.Context, string, string) (Session, error)
 	List(context.Context, string) ([]Session, error)
@@ -261,6 +261,19 @@ func (s *Store) Load(ctx context.Context, scope, id string) (Session, error) {
 		return Session{}, errors.New("flujo de sesión inválido")
 	}
 	return item, nil
+}
+
+// LinkMemory records the last confirmed YTK session for this exact local
+// identity. The inverse association lives on each curated note in YTK.
+func (s *Store) LinkMemory(ctx context.Context, scope, id, workspace, external string) error {
+	if external == "" || len(external) > 100 || workspace == "" {
+		return errors.New("referencia externa inválida")
+	}
+	res, err := s.db.ExecContext(ctx, "UPDATE sessions SET external_id=? WHERE scope=? AND id=? AND workspace=? AND state='ready'", external, scope, id, workspace)
+	if err != nil {
+		return err
+	}
+	return changed(res)
 }
 
 func (s *Store) SaveWorkflow(ctx context.Context, scope, id string, state workflow.State) error {

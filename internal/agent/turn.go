@@ -17,6 +17,7 @@ type EventKind string
 
 const (
 	TurnStarted      EventKind = "turn.started"
+	ContextOptional  EventKind = "context.optional"
 	ContextCompacted EventKind = "context.compacted"
 	ModelDelta       EventKind = "model.delta"
 	ToolRequested    EventKind = "tool.requested"

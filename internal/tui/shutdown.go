@@ -19,6 +19,7 @@ func closeAfterRun(m *chat, store io.Closer, runErr error) error {
 
 func finishShutdown(ctx context.Context, m *chat, store io.Closer, runErr error) error {
 	if m != nil {
+		m.cancelMemory()
 		m.dismissReview()
 		if m.cancel != nil {
 			m.cancel()
