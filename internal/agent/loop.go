@@ -302,6 +302,8 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 				}
 				notice = ""
 			}
+			attempt := 0
+		retryRequest:
 			if !emit(Event{Kind: ModelRequested}) {
 				return
 			}
@@ -309,11 +311,13 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 				stop(err)
 				return
 			}
+			attemptCtx, cancelAttempt := context.WithCancel(run)
+			defer cancelAttempt()
 			var stream <-chan TextEvent
 			if supportsTools {
-				stream = advanced.StreamTools(run, request, specs, round == 0 && requireTool && len(specs) != 0)
+				stream = advanced.StreamTools(attemptCtx, request, specs, round == 0 && requireTool && len(specs) != 0)
 			} else {
-				stream = source.Stream(run, request)
+				stream = source.Stream(attemptCtx, request)
 			}
 			var reply strings.Builder
 			var calls []ToolCall
@@ -333,6 +337,23 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 						break read
 					}
 					if item.Err != nil {
+						if retryable(item.Err) && attempt < 2 && reply.Len() == 0 && len(calls) == 0 && requestUsage == nil {
+							attempt++
+							cancelAttempt()
+							if !emit(Event{Kind: ModelCompleted}) || !emit(Event{Kind: UsageUpdated}) || !emit(Event{Kind: ContextOptional, Text: RetryMessage(attempt)}) {
+								return
+							}
+							timer := time.NewTimer(time.Duration(attempt) * 200 * time.Millisecond)
+							select {
+							case <-run.Done():
+								timer.Stop()
+								stop(run.Err())
+								return
+							case <-timer.C:
+							}
+							allUsageKnown = false
+							goto retryRequest
+						}
 						stop(item.Err)
 						return
 					}
@@ -384,6 +405,7 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 					calls = append(calls, item.Calls...)
 				}
 			}
+			cancelAttempt()
 			if !emit(Event{Kind: ModelCompleted, Usage: requestUsage}) {
 				return
 			}

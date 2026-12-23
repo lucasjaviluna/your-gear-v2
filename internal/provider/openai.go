@@ -210,8 +210,9 @@ func (p *OpenAI) streamTools(ctx context.Context, messages []Message, tools []ag
 	}
 	if err := stream.Err(); err != nil {
 		var diagnostic *chatGPTDiagnostic
-		if p.plan && errors.As(err, &diagnostic) {
-			fail(diagnostic)
+		var classified *agent.ProviderFailure
+		if p.plan && (errors.As(err, &diagnostic) || errors.As(err, &classified)) {
+			fail(err)
 			return
 		}
 		fail(openAIError(err))
@@ -231,16 +232,16 @@ func openAIError(err error) error {
 	if errors.As(err, &apiErr) {
 		switch apiErr.StatusCode {
 		case http.StatusUnauthorized:
-			return errors.New("OpenAI rechazó la API key. Volvé a iniciar sesión con gear login para este perfil")
+			return agent.HTTPFailure(apiErr.StatusCode, "OpenAI rechazó la API key. Volvé a iniciar sesión con gear login para este perfil")
 		case http.StatusForbidden, http.StatusNotFound:
-			return errors.New("la API key no tiene acceso al modelo o endpoint. Revisá el nombre, el proyecto y los permisos")
+			return agent.HTTPFailure(apiErr.StatusCode, "la API key no tiene acceso al modelo o endpoint. Revisá el nombre, el proyecto y los permisos")
 		case http.StatusTooManyRequests:
-			return errors.New("OpenAI alcanzó un límite de uso o cuota. Revisá los límites y la facturación del proyecto antes de reintentar")
+			return agent.HTTPFailure(apiErr.StatusCode, "OpenAI alcanzó un límite de uso o cuota. Revisá los límites y la facturación del proyecto antes de reintentar")
 		case http.StatusBadRequest:
-			return errors.New("OpenAI rechazó la solicitud. Revisá que el modelo admita Responses y probá un mensaje más corto")
+			return agent.HTTPFailure(apiErr.StatusCode, "OpenAI rechazó la solicitud. Revisá que el modelo admita Responses y probá un mensaje más corto")
 		}
 		if apiErr.StatusCode >= 500 {
-			return errors.New("el servicio de OpenAI devolvió un error. Reintentá más tarde")
+			return agent.HTTPFailure(apiErr.StatusCode, "el servicio de OpenAI devolvió un error. Reintentá más tarde")
 		}
 	}
 	return errors.New("no se pudo completar la conexión con OpenAI. Revisá la red y reintentá")

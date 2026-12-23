@@ -170,6 +170,7 @@ El [diagnóstico opcional](experiments/copilot-sdk/README.md) usa el SDK oficial
 | [Autenticación y proveedores](docs/providers-auth.md) | Modalidades, seguridad y validaciones |
 | [Experiencia de usuario](docs/ux.md) | Onboarding, TUI, errores y accesibilidad |
 | [Roadmap](docs/roadmap.md) | Hitos 0, 0.5 y 1–14, entregables, criterios y dependencias |
+| [Robustez](docs/robustness.md) | Reintentos acotados y recuperación de interrupciones |
 | [Observabilidad](docs/observability.md) | Uso, latencias, trazas por tarea y exportación local |
 | [Subagentes](docs/subagents.md) | Planificación, revisión, límites compartidos y cancelación |
 | [Extensiones](docs/extensions.md) | MCP por stdio, permisos, skills y ejemplos locales |

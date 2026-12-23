@@ -55,7 +55,7 @@ func (p *ChatAPI) request(ctx context.Context, method, path string, body any) (*
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		resp.Body.Close()
-		return nil, fmt.Errorf("el proveedor rechazó la solicitud (HTTP %d); revisá credenciales, modelo y cuota", resp.StatusCode)
+		return nil, agent.HTTPFailure(resp.StatusCode, fmt.Sprintf("el proveedor rechazó la solicitud (HTTP %d); revisá credenciales, modelo y cuota", resp.StatusCode))
 	}
 	return resp, nil
 }
