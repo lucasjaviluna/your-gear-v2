@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-21. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) integrado por PR #17. H6 y H7 tienen CI verde en `main` y aceptación interactiva pendiente. El [PR #18](https://github.com/lucasjaviluna/your-gear-v2/pull/18) consolidó las pruebas de H6–H7. [H8.A–C](memory.md) integrados en el [PR #19](https://github.com/lucasjaviluna/your-gear-v2/pull/19), con aceptación manual pendiente. [H9.A–C](extensions.md) implementados en el [PR #20](https://github.com/lucasjaviluna/your-gear-v2/pull/20), con aceptación interactiva pendiente. H10–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
+Actualizado: 2026-12-22. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) integrado por PR #17. H6 y H7 tienen CI verde en `main` y aceptación interactiva pendiente. El [PR #18](https://github.com/lucasjaviluna/your-gear-v2/pull/18) consolidó las pruebas de H6–H7. [H8.A–C](memory.md) integrados en el [PR #19](https://github.com/lucasjaviluna/your-gear-v2/pull/19), con aceptación manual pendiente. [H9.A–C](extensions.md) integrados en el [PR #20](https://github.com/lucasjaviluna/your-gear-v2/pull/20), con aceptación interactiva pendiente. [H10.A–C](subagents.md) implementados, con aceptación manual pendiente. H11–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -51,9 +51,16 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-Validar [H8](memory.md#aceptación-manual) y [H9](extensions.md#aceptación-manual) en la terminal. El siguiente desarrollo es H10.A–C, con contratos de subagentes, separación de contexto, planificación, revisión, presupuesto compartido y cancelación. La delegación deberá conservar los límites de herramientas y permisos del agente principal.
+Validar [H8](memory.md#aceptación-manual), [H9](extensions.md#aceptación-manual) y [H10](subagents.md#aceptación-manual) en la terminal. El siguiente desarrollo es H11.A–C de observabilidad, con eventos, uso, métricas por tarea y exportación opcional.
 
 En paralelo, completar las pruebas reales de H5, la evaluación de H6 con perfiles autorizados y el recorrido interactivo de H7. Ver [regresiones automatizadas y aceptación pendiente](quality.md#regresiones-de-h6-y-h7).
+
+## Evidencia H10
+
+- **H10.A** incorpora delegación explícita, contexto privado por rol, herramientas de lectura limitadas por el padre y correlación de resultados en el turno de SQLite.
+- **H10.B** permite pedir un plan, una revisión o ambos desde el chat. Los informes se presentan en orden estable y se conservan al reabrir la sesión.
+- **H10.C** reparte las cuotas, limita la concurrencia a dos roles y cancela el trabajo pendiente ante interrupción, error o vencimiento.
+- Pasaron las pruebas locales en Linux con Go 1.26.4, incluido el detector de carreras. Una prueba automatizada del ejecutable en pseudoterminal verificó dos lecturas con el simulador, inspección del turno, cancelación y conservación del historial. Queda pendiente la [aceptación con perfiles reales](subagents.md#aceptación-manual).
 
 ## Evidencia H9
 

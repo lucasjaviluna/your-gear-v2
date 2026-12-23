@@ -76,6 +76,9 @@ func (m *chat) workflowCommand(prompt string) (bool, tea.Cmd) {
 			return true, nil
 		}
 	}
+	if fields := strings.Fields(prompt); len(fields) > 0 && strings.EqualFold(fields[0], "/delegate") {
+		return true, m.delegate(strings.TrimSpace(prompt[len(fields[0]):]))
+	}
 	switch command {
 	case "/bench":
 		return true, m.benchmark(arg)

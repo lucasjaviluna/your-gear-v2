@@ -76,3 +76,7 @@ Gemini y OpenRouter reutilizan los flujos de perfiles API key, catálogo, diagn�
 ## H9 · Extensiones del chat
 
 Con un workspace habilitado, `/mcp` y `/skills` muestran la ayuda y la lista local. La barra de estado identifica la skill y la cantidad de servidores activos. Las previsualizaciones se revisan con Re Pág y Av Pág. Ctrl+Y confirma, Ctrl+N o Esc cancelan. La activación se pierde al reconectar el workspace o cambiar de sesión. Ver [ejemplos y límites](extensions.md).
+
+## H10 · Subagentes en el chat
+
+`/delegate planner|reviewer|both TAREA` muestra el progreso de cada rol dentro de la conversación. **Esc** o **Ctrl+C** cancelan el grupo. Consultá el último turno con `/session` y revisá interrupciones con **F2**. Ver [ejemplos y aceptación](subagents.md).
