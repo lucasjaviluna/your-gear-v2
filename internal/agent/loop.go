@@ -302,6 +302,13 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 				}
 				notice = ""
 			}
+			if !emit(Event{Kind: ModelRequested}) {
+				return
+			}
+			if err := run.Err(); err != nil {
+				stop(err)
+				return
+			}
 			var stream <-chan TextEvent
 			if supportsTools {
 				stream = advanced.StreamTools(run, request, specs, round == 0 && requireTool && len(specs) != 0)
@@ -310,7 +317,7 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 			}
 			var reply strings.Builder
 			var calls []ToolCall
-			reported := false
+			var requestUsage *Usage
 		read:
 			for {
 				select {
@@ -331,11 +338,12 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 					}
 					if item.Usage != nil {
 						u := item.Usage
-						if reported || u.InputTokens < 0 || u.OutputTokens < 0 {
+						if requestUsage != nil || u.InputTokens < 0 || u.OutputTokens < 0 {
 							stop(errors.New("uso del modelo inválido"))
 							return
 						}
-						reported = true
+						sample := *u
+						requestUsage = &sample
 						remaining := limits.ReportTokens - used.InputTokens - used.OutputTokens
 						if u.InputTokens > remaining || u.OutputTokens > remaining-u.InputTokens {
 							// The total is not reliable after rejecting an over-budget report.
@@ -376,7 +384,10 @@ func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messa
 					calls = append(calls, item.Calls...)
 				}
 			}
-			if !reported {
+			if !emit(Event{Kind: ModelCompleted, Usage: requestUsage}) {
+				return
+			}
+			if requestUsage == nil {
 				allUsageKnown = false
 			}
 			answer := Message{Role: Assistant, Text: reply.String(), Calls: calls}

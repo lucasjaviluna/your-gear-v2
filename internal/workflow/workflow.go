@@ -2,6 +2,7 @@
 package workflow
 
 import (
+	"crypto/rand"
 	"fmt"
 	"strings"
 	"time"
@@ -27,6 +28,7 @@ type Trace struct {
 }
 
 type State struct {
+	TraceID               string `json:",omitempty"`
 	Task, Directory, Plan string
 	Revision              int
 	Steps                 []Trace
@@ -89,6 +91,9 @@ type Run struct {
 }
 
 func Start(s State, stage string) *Run {
+	if s.TraceID == "" || stage == Spec || stage == Direct {
+		s.TraceID = rand.Text()
+	}
 	return &Run{State: s, trace: Trace{Stage: stage}, start: time.Now()}
 }
 

@@ -31,7 +31,7 @@ func (m *chat) delegate(arg string) tea.Cmd {
 		m.status = "AGENTS.md: " + safeTerminal(err.Error())
 		return nil
 	}
-	ctx, record := m.prepareTurn(d.Command(), "Subagentes · solo lectura", d.Command(), nil)
+	ctx, record := m.prepareTurn(d.Command(), "Subagentes · solo lectura", d.Command(), nil, "delegate")
 	if ctx == nil {
 		return nil
 	}

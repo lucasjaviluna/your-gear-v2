@@ -80,3 +80,7 @@ Con un workspace habilitado, `/mcp` y `/skills` muestran la ayuda y la lista loc
 ## H10 · Subagentes en el chat
 
 `/delegate planner|reviewer|both TAREA` muestra el progreso de cada rol dentro de la conversación. **Esc** o **Ctrl+C** cancelan el grupo. Consultá el último turno con `/session` y revisá interrupciones con **F2**. Ver [ejemplos y aceptación](subagents.md).
+
+## H11 · Observabilidad
+
+`/metrics` resume la sesión y `/metrics trace [ID]` permite revisar una tarea. Usá Re Pág y Av Pág para recorrer el informe. `/metrics export` anticipa el contenido y `/metrics export confirm` crea un archivo JSON local. Ver [comandos y ejemplos](observability.md).
