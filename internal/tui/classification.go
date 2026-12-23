@@ -8,7 +8,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
 	"github.com/lucasjaviluna/your-gear-v2/internal/classify"
 	"github.com/lucasjaviluna/your-gear-v2/internal/provider"
 )
@@ -193,15 +192,4 @@ func (m *chat) reviewView() tea.View {
 	view := tea.NewView(lipgloss.NewStyle().Width(m.width).Render(strings.Join(lines, "\n")))
 	view.AltScreen = true
 	return view
-}
-
-func readOnlyTools(registry []agent.RegisteredTool) []agent.RegisteredTool {
-	var allowed []agent.RegisteredTool
-	for _, tool := range registry {
-		switch tool.Spec.Name {
-		case "read_file", "search_files", "list_files":
-			allowed = append(allowed, tool)
-		}
-	}
-	return allowed
 }

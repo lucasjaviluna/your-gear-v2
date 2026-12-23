@@ -72,6 +72,9 @@ func (m *chat) beginSaved(prompt string) (session.TurnJournal, error) {
 	m.messages = append([]agent.Message(nil), item.History...)
 	m.recoveryData = ""
 	if item.State == "recovering" {
+		if strings.HasPrefix(prompt, "/delegate ") {
+			return nil, errors.New("completá la recuperación antes de delegar")
+		}
 		if prompt == "/test-tool" {
 			return nil, errors.New("continuá la tarea con una instrucción normal; /new para diagnóstico")
 		}

@@ -16,19 +16,22 @@ type Usage struct {
 type EventKind string
 
 const (
-	TurnStarted      EventKind = "turn.started"
-	ContextOptional  EventKind = "context.optional"
-	ContextCompacted EventKind = "context.compacted"
-	ModelDelta       EventKind = "model.delta"
-	ToolRequested    EventKind = "tool.requested"
-	ToolApproval     EventKind = "tool.approval"
-	ToolDecision     EventKind = "tool.decision"
-	ToolExecuting    EventKind = "tool.executing"
-	ToolCompleted    EventKind = "tool.completed"
-	UsageUpdated     EventKind = "usage.updated"
-	TurnCompleted    EventKind = "turn.completed"
-	TurnFailed       EventKind = "turn.failed"
-	TurnCancelled    EventKind = "turn.cancelled"
+	SubagentStarted   EventKind = "subagent.started"
+	SubagentCompleted EventKind = "subagent.completed"
+	SubagentFailed    EventKind = "subagent.failed"
+	TurnStarted       EventKind = "turn.started"
+	ContextOptional   EventKind = "context.optional"
+	ContextCompacted  EventKind = "context.compacted"
+	ModelDelta        EventKind = "model.delta"
+	ToolRequested     EventKind = "tool.requested"
+	ToolApproval      EventKind = "tool.approval"
+	ToolDecision      EventKind = "tool.decision"
+	ToolExecuting     EventKind = "tool.executing"
+	ToolCompleted     EventKind = "tool.completed"
+	UsageUpdated      EventKind = "usage.updated"
+	TurnCompleted     EventKind = "turn.completed"
+	TurnFailed        EventKind = "turn.failed"
+	TurnCancelled     EventKind = "turn.cancelled"
 )
 
 type TurnID uint64
@@ -36,6 +39,7 @@ type TurnID uint64
 // Event kinds determine which payload is present. IDs are unique within the
 // process and sequences are consecutive within a turn.
 type Event struct {
+	Child    *Subagent
 	Turn     TurnID
 	Sequence uint64
 	Kind     EventKind

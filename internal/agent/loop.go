@@ -96,13 +96,16 @@ func StartRecordedLoop(ctx context.Context, source TextStreamer, messages []Mess
 // StartManagedLoop exposes completion independently of event delivery. The
 // caller may stop consuming UI events and still wait for the last checkpoint.
 func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder) (TurnID, <-chan Event, *Completion) {
+	return startManagedLoop(ctx, TurnID(turnIDs.Add(1)), source, messages, tools, limits, requireTool, instructions, record, nil)
+}
+
+func startManagedLoop(ctx context.Context, id TurnID, source TextStreamer, messages []Message, tools []RegisteredTool, limits Limits, requireTool bool, instructions string, record Recorder, delegation *Delegation) (TurnID, <-chan Event, *Completion) {
 	if model, ok := source.(interface{ InputContextBudget() int }); ok {
 		if budget := model.InputContextBudget(); budget > 0 {
 			limits.ContextBytes = budget
 		}
 	}
 	completion := &Completion{done: make(chan struct{})}
-	id := TurnID(turnIDs.Add(1))
 	out := make(chan Event, 1)
 	history := append([]Message(nil), messages...)
 	confirmed := max(0, len(messages)-1)
@@ -173,6 +176,26 @@ func StartManagedLoop(ctx context.Context, source TextStreamer, messages []Messa
 		}
 		if err := ValidateMessages(history); err != nil {
 			stop(err)
+			return
+		}
+		if delegation != nil {
+			report, err := delegation.run(run, source, tools, limits, instructions, emit)
+			if errors.Is(err, errDelivery) {
+				return // emit already handled cancellation or a failed checkpoint
+			}
+			if err != nil {
+				stop(err)
+				return
+			}
+			if !emit(Event{Kind: ModelDelta, Text: report}) {
+				return
+			}
+			if err := run.Err(); err != nil {
+				stop(err)
+				return
+			}
+			history = append(history, Message{Role: Assistant, Text: report})
+			emit(Event{Kind: TurnCompleted, History: history})
 			return
 		}
 		registry := make(map[string]RegisteredTool, len(tools))

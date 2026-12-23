@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H9 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H10–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
+Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H10 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H11–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |
@@ -128,3 +128,9 @@ ChatAPI en internal/provider/chat_api.go reutiliza el contrato Streamer/StreamTo
 `internal/extensions` lee las definiciones del usuario y expone cada herramienta MCP seleccionada como `agent.RegisteredTool`. La TUI decide si corresponde agregarla al registro de ese turno. El loop valida el lote, pide aprobación, registra la decisión y, cuando hay persistencia, guarda la intención antes del efecto. El adaptador comprueba de nuevo el catálogo y llama al servidor una sola vez. Los resultados conservan el ID de la llamada.
 
 Una skill aporta texto al contexto opcional de usuario. El motor conserva el prompt original en SQLite y calcula el tamaño de la solicitud con la guía y la memoria antes de enviarla. Se priorizan los mensajes e instrucciones obligatorios, después la skill seleccionada y finalmente las notas de YTK. La [guía de extensiones](extensions.md) documenta los límites y el ciclo de vida.
+
+## H10 · Delegación
+
+`agent.StartDelegation` abre un turno padre con el mismo mecanismo de eventos, checkpoints y cierre que el chat. Cada hijo ejecuta un ciclo independiente del mismo proveedor. Solo el coordinador envía eventos al journal del padre. La clave durable del turno agrupa los ID de los hijos y sus roles. Los eventos agregan metadatos opcionales al JSON existente de SQLite.
+
+El coordinador reserva cuotas iguales, propaga el plazo del padre y espera a todos los ciclos antes de completar el turno. Se publica una única respuesta cuando terminan todos los roles. Ver [contratos de uso y límites](subagents.md).

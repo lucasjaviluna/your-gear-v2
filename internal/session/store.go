@@ -65,6 +65,7 @@ type Entry struct {
 	Call                 *agent.ToolCall
 	Result               *agent.ToolResult
 	Usage                *agent.Usage
+	Child                *agent.Subagent `json:",omitempty"`
 }
 
 // Scope binds restoration to the selected provider/profile/model/account
@@ -370,7 +371,7 @@ func (j *Journal) Track(run *workflow.Run) { j.run = run }
 func (j *Journal) Record(event agent.Event) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	entry := Entry{Kind: string(event.Kind), Text: event.Text, Decision: event.Decision, Call: event.Call, Result: event.Result, Usage: event.Usage, Covered: event.Covered}
+	entry := Entry{Child: event.Child, Kind: string(event.Kind), Text: event.Text, Decision: event.Decision, Call: event.Call, Result: event.Result, Usage: event.Usage, Covered: event.Covered}
 	if event.Approval != nil {
 		entry.Text = event.Approval.Preview
 	}
@@ -478,6 +479,14 @@ func (s *Store) Inspect(ctx context.Context, item Session) (string, error) {
 		var e Entry
 		if err := json.Unmarshal(data, &e); err != nil {
 			return "", err
+		}
+		if e.Child != nil {
+			fmt.Fprintf(&out, "%s %s #%d", kind, e.Child.Role, e.Child.ID)
+			if e.Usage != nil {
+				fmt.Fprintf(&out, " · tokens %d entrada / %d salida", e.Usage.InputTokens, e.Usage.OutputTokens)
+			}
+			out.WriteByte('\n')
+			continue
 		}
 		if kind == string(agent.ModelDelta) {
 			if partial.Len() < 8192 {
