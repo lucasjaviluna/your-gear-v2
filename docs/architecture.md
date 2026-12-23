@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H11 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H12–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
+Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H12 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H13–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |

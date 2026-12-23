@@ -185,5 +185,8 @@ func chatGPTError(status int, code, requestID, shape string) error {
 	if limit {
 		message += ". Revisá https://chatgpt.com/settings/usage antes de abrir una nueva sesión"
 	}
+	if !limit && code == "" && (status == 502 || status == 503 || status == 504) {
+		return agent.HTTPFailure(status, message)
+	}
 	return &chatGPTDiagnostic{message: message, limit: limit}
 }
