@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -13,6 +14,7 @@ import (
 )
 
 type reviewTask struct {
+	ms         int64
 	draft      string
 	prompt     string
 	cancel     context.CancelFunc
@@ -23,6 +25,7 @@ type reviewTask struct {
 }
 
 type classified struct {
+	ms     int64
 	task   *reviewTask
 	result classify.Result
 	report string
@@ -73,7 +76,9 @@ func (m *chat) classification(prompt string) (bool, tea.Cmd) {
 		if eval {
 			return classified{task: task, report: classify.Evaluate(ctx, source)}
 		}
-		return classified{task: task, result: classify.Predict(ctx, source, prompt)}
+		start := time.Now()
+		result := classify.Predict(ctx, source, prompt)
+		return classified{task: task, result: result, ms: time.Since(start).Milliseconds()}
 	}
 }
 
@@ -90,6 +95,7 @@ func (m *chat) receiveClassification(msg classified) {
 		return
 	}
 	m.review.cancel = nil
+	m.review.ms = msg.ms
 	m.review.result = msg.result
 	m.review.choice = msg.result.Decision
 }
@@ -131,7 +137,8 @@ func (m *chat) reviewKey(key string) tea.Cmd {
 		if route == classify.Review || (route == classify.Work || route == classify.Read) && m.workspace == nil {
 			return nil
 		}
-		m.review = nil
+		// Keep the accepted measurement until prepareTurn binds it to its journal.
+		defer func() { m.review = nil }()
 		m.input.SetValue(t.draft)
 		return m.runPrompt(t.prompt, route, t.label(), t.draft)
 	}

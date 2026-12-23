@@ -2,11 +2,13 @@
 
 ## Persistencia
 
-SQLite propia con `database/sql` y `modernc.org/sqlite` v1.58.0, sin YTK ni Engram como dependencias. El almacén usa el directorio devuelto por `os.UserConfigDir()`, bajo `your-gear/session-store/sessions.sqlite`. Migraciones numeradas hasta v3 con `PRAGMA user_version`, transacción, WAL y synchronous FULL. Esquema: sessions (identidad, workspace, estado, historial JSON, referencia externa opcional), turns (prompt y estado), events (secuencia y payload). Un lock del SO permite una sola instancia Gear por almacén; otra instancia recibe error explícito. La liberación tras caída permite identificar turnos interrumpidos.
+SQLite propia con `database/sql` y `modernc.org/sqlite` v1.58.0, sin YTK ni Engram como dependencias. El almacén usa el directorio devuelto por `os.UserConfigDir()`, bajo `your-gear/session-store/sessions.sqlite`. Migraciones numeradas hasta v4 con `PRAGMA user_version`, transacción, WAL y synchronous FULL. Esquema: sessions (identidad, workspace, estado, historial JSON, referencia externa opcional), turns (prompt y estado), events (secuencia y payload). Un lock del SO permite una sola instancia Gear por almacén; otra instancia recibe error explícito. La liberación tras caída permite identificar turnos interrumpidos.
 
 La versión 3 agrega las columnas opcionales `workflow` y `benchmark` en `sessions`. El flujo activo se actualiza junto con el historial al completar un turno. La muestra calificada conserva métricas y veredicto sin copiar la tarea ni el plan. La migración se realiza al abrir el almacén. Los binarios que admiten hasta v2 rechazan bases v3. Ver [planificación y recuperación](planning.md).
 
-Los permisos se solicitan como 0700 en directorio y 0600 en archivo; en Windows rigen ACL del usuario. No hay cifrado de aplicación ni redacción general de secretos en los mensajes: no pegar secretos y proteger el directorio. No se persisten credenciales del keyring ni tokens OAuth como parte del contrato. El scope es un hash de la identidad visible seleccionada (perfil/modalidad/modelo y cuenta cuando se informa); es filtro local, no frontera de seguridad entre usuarios. Los prompts y resultados pueden contener datos sensibles. No hay sincronización, exportación ni backup automático.
+La versión 4 agrega `events.metric`, una columna opcional para los [eventos de observabilidad](observability.md). Los turnos antiguos conservan su contenido original sin reconstruir métricas. Al volver a un binario que solo admite v3 hace falta restaurar una copia anterior compatible. Para conservarla, cerrá Gear y copiá el directorio del almacén antes de abrir la nueva versión.
+
+Los permisos se solicitan como 0700 en directorio y 0600 en archivo; en Windows rigen ACL del usuario. No hay cifrado de aplicación ni redacción general de secretos en los mensajes: no pegar secretos y proteger el directorio. No se persisten credenciales del keyring ni tokens OAuth como parte del contrato. El scope es un hash de la identidad visible seleccionada (perfil/modalidad/modelo y cuenta cuando se informa); es filtro local, no frontera de seguridad entre usuarios. Los prompts y resultados pueden contener datos sensibles. La exportación de métricas es explícita. No hay sincronización ni backup automático.
 
 ## Durabilidad y recuperación
 
@@ -21,7 +23,7 @@ Solo se confirma historial del modelo cuando el turno completa. Los fragmentos y
 - `/session` inspecciona el último turno (incluye efectos inciertos y fragmentos acotados). `/review` registra aceptación explícita de revisión; no autoriza acciones ni reenvía un prompt.
 - Al restaurar una sesión de proyecto, habilitar la raíz original con `/workspace RUTA`; shell queda desactivado. Si no existe la raíz, iniciar una sesión nueva en otra carpeta. No se restauran permisos automáticamente.
 - `/session doctor` ejecuta quick_check. `/delete ID confirm` elimina una sesión y sus eventos, no revierte archivos ni garantiza borrado físico irrecuperable del disco.
-- Límites iniciales: 200 sesiones, 4 MiB de historial confirmado y 32 MiB de payloads de journal por sesión; no se purga automáticamente. Crear otra sesión o eliminar una innecesaria al alcanzar límites. El registro de deltas es síncrono al motor; medir su impacto en H11/H14. Las consultas de navegación usan timeout de 3 s y pueden bloquear brevemente la TUI.
+- Límites iniciales: 200 sesiones, 4 MiB de historial confirmado y 32 MiB de payloads de journal por sesión; no se purga automáticamente. Crear otra sesión o eliminar una innecesaria al alcanzar límites. El registro de deltas es síncrono al motor; ver [mediciones locales](quality.md#h11--medición-del-journal) y repetir en H14. Las consultas de navegación usan timeout de 3 s y pueden bloquear brevemente la TUI.
 
 ## Aceptación manual
 

@@ -22,6 +22,8 @@ const (
 	TurnStarted       EventKind = "turn.started"
 	ContextOptional   EventKind = "context.optional"
 	ContextCompacted  EventKind = "context.compacted"
+	ModelCompleted    EventKind = "model.completed"
+	ModelRequested    EventKind = "model.requested"
 	ModelDelta        EventKind = "model.delta"
 	ToolRequested     EventKind = "tool.requested"
 	ToolApproval      EventKind = "tool.approval"

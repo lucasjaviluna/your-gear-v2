@@ -59,3 +59,9 @@ go test -count=1 ./internal/classify ./internal/workflow ./internal/session ./in
 La prueba de migración reconstruye el esquema v2 en un directorio temporal. Para la aceptación manual, usá una copia de sesiones anteriores con Gear cerrado y conservá el original. Los binarios limitados a v2 rechazan la base migrada a v3.
 
 Siguen pendientes las pruebas interactivas de [H6](classification.md#aceptación-interactiva-pendiente) y [H7](planning.md#aceptación-pendiente). Registrá versión de Gear, sistema operativo, perfil sin credenciales, modelo y resultados. Para comparar ejecución directa y SDD, usá el mismo caso y modelo en copias limpias. Diferenciá consumo desconocido de cero tokens.
+
+## H11 · Medición del journal
+
+Prueba local en Linux amd64 con Go 1.26.4. Se midieron tres series de 20 turnos sintéticos por tamaño con `BenchmarkJournalStream`. Los tiempos por turno de las tres series estuvieron entre 0,17 y 0,32 ms para un fragmento y entre 2,83 y 3,38 ms para 100 fragmentos. La prueba mide el registro completo en SQLite en este entorno. No aísla el costo incremental de H11 ni representa la latencia del modelo o el rendimiento de otros discos.
+
+La prueba en pseudoterminal con el simulador verificó cuatro consultas y dos lecturas en una delegación de dos roles, la vista previa sin escritura y el JSON local sin el contenido ni la ruta del archivo de prueba. Ver [procedimiento y aceptación pendiente](observability.md#prueba-reproducible).

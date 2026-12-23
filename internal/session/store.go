@@ -17,6 +17,7 @@ import (
 
 	"github.com/gofrs/flock"
 	"github.com/lucasjaviluna/your-gear-v2/internal/agent"
+	"github.com/lucasjaviluna/your-gear-v2/internal/telemetry"
 	"github.com/lucasjaviluna/your-gear-v2/internal/workflow"
 	_ "modernc.org/sqlite"
 )
@@ -156,7 +157,7 @@ func (s *Store) initialize(ctx context.Context) error {
 	if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 3 {
+	if version > 4 {
 		return errors.New("esquema de sesiones más nuevo que esta versión de Gear")
 	}
 	if version == 0 {
@@ -200,6 +201,14 @@ func (s *Store) initialize(ctx context.Context) error {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=3"); err != nil {
+			return err
+		}
+	}
+	if version < 4 {
+		if _, err := tx.ExecContext(ctx, "ALTER TABLE events ADD COLUMN metric BLOB"); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, "PRAGMA user_version=4"); err != nil {
 			return err
 		}
 	}
@@ -354,14 +363,18 @@ func (s *Store) Begin(ctx context.Context, item Session, prompt string) (TurnJou
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return &Journal{store: s, sessionID: item.ID, turnID: id}, nil
+	return &Journal{store: s, sessionID: item.ID, turnID: id, start: time.Now()}, nil
 }
 
 type Journal struct {
+	start             time.Time
+	projector         telemetry.Projector
 	run               *workflow.Run
 	store             *Store
 	sessionID, turnID string
 }
+
+func (j *Journal) Observe(meta telemetry.Metadata) { j.projector.Meta = meta }
 
 func (j *Journal) Track(run *workflow.Run) { j.run = run }
 
@@ -371,6 +384,14 @@ func (j *Journal) Track(run *workflow.Run) { j.run = run }
 func (j *Journal) Record(event agent.Event) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	var metric []byte
+	if data := j.projector.Project(event, time.Since(j.start).Milliseconds(), j.turnID); data != nil {
+		var err error
+		metric, err = json.Marshal(data)
+		if err != nil {
+			return err
+		}
+	}
 	entry := Entry{Child: event.Child, Kind: string(event.Kind), Text: event.Text, Decision: event.Decision, Call: event.Call, Result: event.Result, Usage: event.Usage, Covered: event.Covered}
 	if event.Approval != nil {
 		entry.Text = event.Approval.Preview
@@ -387,14 +408,14 @@ func (j *Journal) Record(event agent.Event) error {
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, "UPDATE sessions SET journal_bytes=journal_bytes+?,updated=? WHERE id=? AND state='running' AND journal_bytes+?<=?", len(payload), now(), j.sessionID, len(payload), maxJournal)
+	res, err := tx.ExecContext(ctx, "UPDATE sessions SET journal_bytes=journal_bytes+?,updated=? WHERE id=? AND state='running' AND journal_bytes+?<=?", len(payload)+len(metric), now(), j.sessionID, len(payload)+len(metric), maxJournal)
 	if err != nil {
 		return err
 	}
 	if err := changed(res); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO events(turn_id,seq,kind,payload) VALUES(?,?,?,?)", j.turnID, event.Sequence, event.Kind, payload); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO events(turn_id,seq,kind,payload,metric) VALUES(?,?,?,?,?)", j.turnID, event.Sequence, event.Kind, payload, metric); err != nil {
 		return err
 	}
 	switch event.Kind {

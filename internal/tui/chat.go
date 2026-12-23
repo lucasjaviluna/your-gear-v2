@@ -365,6 +365,9 @@ func (m *chat) startTurn(prompt string) tea.Cmd {
 	if fields := strings.Fields(prompt); len(fields) > 0 {
 		command := strings.ToLower(fields[0])
 		switch command {
+		case "/metrics":
+			m.metricsCommand(strings.TrimSpace(prompt[len(fields[0]):]))
+			return nil
 		case "/memory":
 			return m.memoryCommand(strings.TrimPrefix(prompt, fields[0]))
 		case "/mcp", "/skill", "/skills":
@@ -456,7 +459,20 @@ func (m *chat) submitPrompt(prompt, route, label, draft string, run *workflow.Ru
 			return nil
 		}
 	}
-	ctx, record := m.prepareTurn(prompt, label, draft, run)
+	metricStage := stage
+	if metricStage == "" {
+		switch {
+		case required:
+			metricStage = "diagnostic"
+		case route == classify.Read:
+			metricStage = "read"
+		case useWorkspace:
+			metricStage = "workspace"
+		default:
+			metricStage = "chat"
+		}
+	}
+	ctx, record := m.prepareTurn(prompt, label, draft, run, metricStage)
 	if ctx == nil {
 		return nil
 	}
@@ -518,7 +534,7 @@ func (m *chat) submitPrompt(prompt, route, label, draft string, run *workflow.Ru
 }
 
 // prepareTurn opens the parent journal before dispatching any model work.
-func (m *chat) prepareTurn(prompt, label, draft string, run *workflow.Run) (context.Context, agent.Recorder) {
+func (m *chat) prepareTurn(prompt, label, draft string, run *workflow.Run, metricStage string) (context.Context, agent.Recorder) {
 	var record agent.Recorder
 	if m.store != nil {
 		journal, err := m.beginSaved(prompt)
@@ -526,6 +542,7 @@ func (m *chat) prepareTurn(prompt, label, draft string, run *workflow.Run) (cont
 			m.status = safeTerminal(err.Error())
 			return nil, nil
 		}
+		m.observeTurn(journal, metricStage, run)
 		record = journal.Record
 		if tracked, ok := journal.(interface{ Track(*workflow.Run) }); ok {
 			tracked.Track(run)
@@ -602,6 +619,10 @@ func (m *chat) endTurn(status string) {
 func nextEvent(events <-chan agent.Event, turn agent.TurnID, completion *agent.Completion) tea.Cmd {
 	return func() tea.Msg {
 		event, open := <-events
+		// Request boundaries are already recorded and require no UI redraw.
+		for open && (event.Kind == agent.ModelRequested || event.Kind == agent.ModelCompleted) {
+			event, open = <-events
+		}
 		if !open {
 			event = agent.Event{Turn: turn, Kind: agent.TurnCancelled}
 		}
@@ -642,6 +663,7 @@ func (m *chat) View() tea.View {
 	}
 	if m.help {
 		help := "Ayuda · Esc para volver\n\nEnter: enviar mensaje\n/test-tool: diagnóstico del ciclo agéntico\nF2 / /recovery: Recovery Center\n/sessions: seleccionar sesión guardada\n/new: nueva conversación\n/session: inspeccionar último turno\n/review: confirmar revisión de una interrupción\n/session doctor: verificar SQLite\n/delete ID confirm: eliminar sesión\n/workspace [ruta]: habilitar herramientas; /workspace off: desactivar\n/shell on|off: habilitar o deshabilitar comandos\nCtrl+Y/N: aprobar o rechazar operación pendiente\nCtrl+J o Alt+Enter: nueva línea\nCtrl+P/N: historial de entrada\nRe Pág / Av Pág: recorrer conversación\nCtrl+R: reintentar respuesta fallida\nEsc: cancelar respuesta\nCtrl+C: salir"
+		help += "\n/metrics · sesión · trace [tarea] · export local"
 		help += "\n/delegate planner|reviewer|both TAREA · solo lectura, consultas adicionales"
 		help += "\n/mcp · configurar, revisar, activar y desactivar servidores\n/skills · revisar guías del proyecto y del usuario"
 		help += "\n/memory · YTK opcional por proyecto y perfil · install, on, doctor, search, save, summary, off"

@@ -1,6 +1,6 @@
 # Arquitectura inicial
 
-Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H10 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H11–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
+Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK confirmada por el responsable el 2026-12-13. H5–H11 tienen implementación y validaciones pendientes según el [roadmap](roadmap.md). H12–H14 describen el diseño objetivo. [Registro de aceptación](quality.md#registro-de-aceptación-h0h4). [BYO Coding Agent](https://www.byoharness.dev/) sirve como referencia educativa.
 
 ## Stack
 | Área | Selección |
@@ -14,7 +14,7 @@ Estado: H0, H0.5 y H1–H4 implementados y mergeados; aceptación manual OK conf
 | Persistencia | SQLite propia de YG2 con `database/sql`, `modernc.org/sqlite` y migraciones versionadas |
 | MCP | SDK oficial Go v1.8.0 por stdio para H9, cliente dedicado para YTK |
 | Memoria | Your Team Knowledge (YTK), mediante contrato desacoplado |
-| Telemetría | slog, OpenTelemetry cuando aporte valor |
+| Telemetría | Eventos JSON locales en SQLite, informes por tarea y exportación explícita |
 | Calidad y release | Go testing, GitHub Actions, GoReleaser |
 
 Go y el motor propio son decisiones aceptadas; las librerías concretas son propuestas sujetas a compatibilidad, licencias y pruebas. Fijar versiones reproducibles al implementar.
@@ -134,3 +134,9 @@ Una skill aporta texto al contexto opcional de usuario. El motor conserva el pro
 `agent.StartDelegation` abre un turno padre con el mismo mecanismo de eventos, checkpoints y cierre que el chat. Cada hijo ejecuta un ciclo independiente del mismo proveedor. Solo el coordinador envía eventos al journal del padre. La clave durable del turno agrupa los ID de los hijos y sus roles. Los eventos agregan metadatos opcionales al JSON existente de SQLite.
 
 El coordinador reserva cuotas iguales, propaga el plazo del padre y espera a todos los ciclos antes de completar el turno. Se publica una única respuesta cuando terminan todos los roles. Ver [contratos de uso y límites](subagents.md).
+
+## H11 · Observabilidad
+
+El runtime emite `model.requested` y `model.completed` por ronda. La TUI asocia el proveedor, el modelo y la etapa al journal antes de iniciar el turno. `internal/telemetry` proyecta una lista cerrada de campos y guarda el evento junto al checkpoint en una única transacción. Los deltas siguientes al primero conservan su registro operativo sin otro evento de métricas.
+
+`Store.Metrics` filtra por sesión e identidad. La consulta lee las métricas y el estado del turno sin acceder al cuerpo de la conversación. Los informes agrupan etapas por tarea antes de renderizar o exportar. La [guía de observabilidad](observability.md) describe la cobertura y el formato.

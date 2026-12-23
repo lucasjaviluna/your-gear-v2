@@ -35,6 +35,7 @@ func TestMigrateV2Workflow(t *testing.T) {
 		}
 		// Recreate the v2 layout in the temporary database with a committed turn.
 		for _, stmt := range []string{
+			"ALTER TABLE events DROP COLUMN metric",
 			"ALTER TABLE sessions DROP COLUMN benchmark",
 			"ALTER TABLE sessions DROP COLUMN workflow",
 			"PRAGMA user_version=2",
@@ -51,7 +52,7 @@ func TestMigrateV2Workflow(t *testing.T) {
 	}
 	defer store.Close()
 	var version int
-	if err := store.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 3 {
+	if err := store.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 4 {
 		t.Fatalf("version %d: %v", version, err)
 	}
 	item, err := store.Load(ctx, scope, id)

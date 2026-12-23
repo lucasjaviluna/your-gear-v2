@@ -177,4 +177,12 @@ func TestPlanEditResumeApproveAndVerify(t *testing.T) {
 	if err != nil || saved.Workflow.Last() != workflow.Verify || len(saved.Workflow.Steps) != 3 || saved.Workflow.Revision != 2 {
 		t.Fatalf("missing durable workflow: %+v %v", saved.Workflow, err)
 	}
+	report, err := store.Metrics(ctx, restored.scope(), m.saved.ID)
+	if err != nil || len(report.Tasks) != 1 || len(report.Turns) != 3 || report.Summary.Denied != 1 || report.Summary.ToolErrors != 1 || report.Turns[0].Revision != 2 || report.Turns[1].Revision != 2 {
+		t.Fatalf("missing correlated SDD metrics: %+v %v", report, err)
+	}
+	trace := report.Trace("")
+	if strings.Contains(trace, edited) || !strings.Contains(trace, "tool.decision write_file denied") || strings.Index(trace, workflow.Spec) > strings.Index(trace, workflow.Verify) {
+		t.Fatalf("invalid SDD trace: %s", trace)
+	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // Delegation is an explicit user request. The parent never exposes delegation
@@ -15,8 +16,12 @@ type Delegation struct {
 }
 
 type Subagent struct {
-	ID   TurnID
-	Role string
+	ID          TurnID
+	Role        string
+	Requests    int    `json:",omitempty"`
+	Calls       int    `json:",omitempty"`
+	Failures    int    `json:",omitempty"`
+	FirstTextMS *int64 `json:",omitempty"`
 }
 
 func (d Delegation) Valid() bool {
@@ -73,10 +78,23 @@ type childResult struct {
 
 // Each child has a private loop. Drain all its events locally, including on
 // cancellation. Only the final answer and accounting may cross this boundary.
-func collectChild(index int, child Subagent, events <-chan Event, done *Completion) childResult {
+func collectChild(index int, child Subagent, start time.Time, events <-chan Event, done *Completion) childResult {
 	result := childResult{index: index, child: child, err: context.Canceled}
 	for e := range events {
 		switch e.Kind {
+		case ModelRequested:
+			result.child.Requests++
+		case ModelDelta:
+			if result.child.FirstTextMS == nil {
+				ms := time.Since(start).Milliseconds()
+				result.child.FirstTextMS = &ms
+			}
+		case ToolRequested:
+			result.child.Calls++
+		case ToolCompleted:
+			if e.Result.Failed {
+				result.child.Failures++
+			}
 		case UsageUpdated:
 			result.usage = e.Usage
 		case TurnFailed:
@@ -127,9 +145,10 @@ func (d Delegation) run(ctx context.Context, source TextStreamer, registry []Reg
 		if !emit(Event{Kind: SubagentStarted, Child: &child}) {
 			return "", errDelivery
 		}
+		start := time.Now()
 		_, events, done := startManagedLoop(group, child.ID, source, []Message{{Role: User, Text: d.Task}}, tools, share, false, roleInstructions(role, project), nil, nil)
 		pending++
-		go func() { results <- collectChild(i, child, events, done) }()
+		go func() { results <- collectChild(i, child, start, events, done) }()
 	}
 	answers := make([]string, n)
 	total := &Usage{CachedKnown: true}
