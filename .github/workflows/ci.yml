@@ -56,3 +56,52 @@ jobs:
           cache: false
       - run: go build -mod=mod ./...
       - run: go vet -mod=mod ./...
+
+  package:
+    name: Build release snapshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: v2.20.7
+          args: release --snapshot --clean --parallelism=2
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-snapshot
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
+          if-no-files-found: error
+  smoke-package:
+    name: Package smoke / ${{ matrix.os }}
+    needs: package
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux_amd64
+          - os: windows-latest
+            platform: windows_amd64
+          - os: macos-latest
+            platform: darwin_arm64
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-snapshot
+          path: packages
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Verify, install and run package
+        run: python scripts/smoke_release.py packages ${{ matrix.platform }}

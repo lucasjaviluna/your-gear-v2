@@ -6,6 +6,10 @@
 
 Your Gear V2 busca ofrecer a desarrolladores una experiencia de coding agent fluida, con control sobre modelos, herramientas, permisos, contexto, memoria y consumo. El motor agéntico será propio; Pi, Node.js y otros harness no serán dependencias obligatorias.
 
+## Instalar una versión
+
+Descargá el paquete para tu sistema desde [Releases](https://github.com/lucasjaviluna/your-gear-v2/releases), verificá su procedencia e instalá el ejecutable en tu PATH. Consultá la [guía de instalación, actualización y rollback](docs/distribution.md).
+
 ## Medir una tarea
 
 Usá `/metrics` para consultar tiempos, tokens, herramientas y resultados de la sesión. Con `/metrics trace` podés seguir la última tarea, incluidas las etapas de SDD o los subagentes. `/metrics export` muestra qué incluiría el JSON local y `/metrics export confirm` lo crea. Ver [cobertura y privacidad](docs/observability.md).
@@ -170,6 +174,7 @@ El [diagnóstico opcional](experiments/copilot-sdk/README.md) usa el SDK oficial
 | [Autenticación y proveedores](docs/providers-auth.md) | Modalidades, seguridad y validaciones |
 | [Experiencia de usuario](docs/ux.md) | Onboarding, TUI, errores y accesibilidad |
 | [Roadmap](docs/roadmap.md) | Hitos 0, 0.5 y 1–14, entregables, criterios y dependencias |
+| [Distribución](docs/distribution.md) | Paquetes, instalación, actualización y rollback |
 | [Robustez](docs/robustness.md) | Reintentos acotados y recuperación de interrupciones |
 | [Observabilidad](docs/observability.md) | Uso, latencias, trazas por tarea y exportación local |
 | [Subagentes](docs/subagents.md) | Planificación, revisión, límites compartidos y cancelación |

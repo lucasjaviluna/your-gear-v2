@@ -1,6 +1,6 @@
 # Roadmap de Your Gear V2
 
-Actualizado: 2026-12-22. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) integrado por PR #17. H6 y H7 tienen CI verde en `main` y aceptación interactiva pendiente. El [PR #18](https://github.com/lucasjaviluna/your-gear-v2/pull/18) consolidó las pruebas de H6–H7. [H8.A–C](memory.md) integrados en el [PR #19](https://github.com/lucasjaviluna/your-gear-v2/pull/19), con aceptación manual pendiente. [H9.A–C](extensions.md) integrados en el [PR #20](https://github.com/lucasjaviluna/your-gear-v2/pull/20), con aceptación interactiva pendiente. [H10.A–C](subagents.md) integrados en el [PR #21](https://github.com/lucasjaviluna/your-gear-v2/pull/21) con [CI de main verde](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/51220330816). [H11.A–C](observability.md) implementados. Ambos requieren aceptación con modelos reales. [H12.A–C](robustness.md) implementados con aceptación manual pendiente. H13–H14 pendientes. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
+Actualizado: 2026-12-22. H0, H0.5 y H1–H4 implementados, mergeados y con aceptación manual OK según confirmación del responsable del proyecto del 2026-12-13. H5.A (PR #14) y H5.B más spike H5.C (PR #15) mergeados. CI del PR #15 y CI de `main` #45 pasaron en Linux, Windows y macOS; ambos compilaron y ejecutaron vet en el módulo Copilot. Smoke tests reales H5.A–C pendientes. [H6.A–C](classification.md) integrado por PR #16. [H7.A–C](planning.md) integrado por PR #17. H6 y H7 tienen CI verde en `main` y aceptación interactiva pendiente. El [PR #18](https://github.com/lucasjaviluna/your-gear-v2/pull/18) consolidó las pruebas de H6–H7. [H8.A–C](memory.md) integrados en el [PR #19](https://github.com/lucasjaviluna/your-gear-v2/pull/19), con aceptación manual pendiente. [H9.A–C](extensions.md) integrados en el [PR #20](https://github.com/lucasjaviluna/your-gear-v2/pull/20), con aceptación interactiva pendiente. [H10.A–C](subagents.md) integrados en el [PR #21](https://github.com/lucasjaviluna/your-gear-v2/pull/21) con [CI de main verde](https://github.com/lucasjaviluna/your-gear-v2/actions/runs/51220330816). [H11.A–C](observability.md) implementados. Ambos requieren aceptación con modelos reales. [H12.A–C](robustness.md) implementados con aceptación manual pendiente. [H13.A–C](distribution.md) implementados con aceptación manual pendiente. H14 pendiente. Ver [registro de aceptación](quality.md#registro-de-aceptación-h0h4).
 
 ## Hitos e incrementos
 
@@ -51,9 +51,13 @@ Objetivo: operar desde una TUI coherente las capacidades de H0 ya implementadas.
 
 ## Próximo paso
 
-Validar [H8](memory.md#aceptación-manual), [H9](extensions.md#aceptación-manual), [H10](subagents.md#aceptación-manual) y [H11](observability.md#aceptación-manual) en la terminal. El siguiente desarrollo es H13.A–C de distribución y actualización.
+Validar [H8](memory.md#aceptación-manual), [H9](extensions.md#aceptación-manual), [H10](subagents.md#aceptación-manual) y [H11](observability.md#aceptación-manual) en la terminal. El siguiente desarrollo es H14.A–C de preproducción.
 
 En paralelo, completar las pruebas reales de H5, la evaluación de H6 con perfiles autorizados y el recorrido interactivo de H7. Ver [regresiones automatizadas y aceptación pendiente](quality.md#regresiones-de-h6-y-h7).
+
+## Evidencia H13
+
+H13 configura GoReleaser, paquetes para seis combinaciones, checksums y atestaciones de procedencia. CI genera snapshots y prueba paquetes nativos en Linux, Windows y macOS. La instalación, actualización y vuelta atrás se realizan siguiendo la [guía](distribution.md), sin actualizador automático. La publicación real y la aceptación manual siguen pendientes.
 
 ## Evidencia H12
 

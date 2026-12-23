@@ -23,3 +23,13 @@ func TestNonInteractiveCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionWithoutTerminal(t *testing.T) {
+	cmd := newCommand()
+	var out bytes.Buffer
+	cmd.SetArgs([]string{"--version"})
+	cmd.SetOut(&out)
+	if err := cmd.Execute(); err != nil || !strings.Contains(out.String(), "gear version "+version) {
+		t.Fatalf("unexpected version %q: %v", out.String(), err)
+	}
+}
