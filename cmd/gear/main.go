@@ -18,6 +18,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var version = "dev"
+
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
@@ -64,6 +66,7 @@ func commands(d dependencies) *cobra.Command {
 	var model string
 	root := &cobra.Command{
 		Use:           "gear",
+		Version:       version,
 		Short:         "Abrí Your Gear con el simulador o un perfil de modelo",
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,

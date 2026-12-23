@@ -1,0 +1,28 @@
+version: 2
+project_name: your-gear-v2
+builds:
+  - id: gear
+    main: ./cmd/gear
+    binary: gear
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, windows, darwin]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+archives:
+  - id: gear
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files:
+      - README.md
+      - LICENSE
+checksum:
+  name_template: checksums.txt
+changelog:
+  disable: true
+release:
+  draft: true
